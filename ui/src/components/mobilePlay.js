@@ -7,6 +7,7 @@ import { healCap, eatCap } from './actionBar.js';
 import { ProductionReveal } from './productionReveal.js';
 import { PlayerPanel } from './playerPanel.js';
 import { chickenImagePath } from '../chickenArt.js';
+import { EffectsControls } from './effectsControls.js';
 
 // Design mockups 7a ("Play") / 7b ("Place focus"): the mobile game
 // screen, replacing the old .gs-mobile-dock's Board/Flock/Log tabs. One
@@ -194,6 +195,7 @@ export function MobilePlay({
       <span class="mobile-play-season">${state.season.toUpperCase()}</span>
       <span class="mobile-play-day">Day ${state.day} · ${weatherName ?? '—'}</span>
       <div class="gs-spacer"></div>
+      <${EffectsControls} />
       <button type="button" class="mobile-play-icon-btn" onClick=${() => setMenuOpen(true)}>⋯</button>
     </div>
   `;

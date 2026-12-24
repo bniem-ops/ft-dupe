@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test engine/dist/test/*.test.js",
+    "test": "npm run build && node --test engine/dist/test/*.test.js ui/test/*.test.js",
     "vendor-libs": "node scripts/vendor_ui_libs.js",
     "dev": "npm run build && node scripts/serve.js"
   },

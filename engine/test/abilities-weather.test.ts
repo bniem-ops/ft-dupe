@@ -4,7 +4,7 @@ import { createGame } from '../src/setup.js';
 import { startTurn, endTurn, resolveProduction, advanceDay, useWeatherActionAdjustment } from '../src/turn.js';
 import { forage, move, attack } from '../src/actions.js';
 import { resolveCombat } from '../src/combat.js';
-import { seasonCardList } from '../src/data.js';
+import { seasonCardList, loadGrubCards } from '../src/data.js';
 import { GameState, Season, WeatherRollLogEntry } from '../src/types.js';
 import { baseConfig, constantRng } from './testHelpers.js';
 
@@ -214,7 +214,31 @@ test('Fog: attacks miss (no return damage) on a 1-2 roll', () => {
   const missed = resolveCombat({ ...state, config: missConfig }, 'p1', 'predator', 'Eggsmeralda', 1);
   const p1After = missed.players.find((p) => p.id === 'p1')!;
   assert.equal(p1After.health, state.players[0].health); // no return damage taken
-  assert.equal(missed.predators.find((p) => p.name === 'Eggsmeralda')!.health, eggsmeralda.health - 1); // attack still lands
+  assert.equal(missed.predators.find((p) => p.name === 'Eggsmeralda')!.health, eggsmeralda.health); // and no damage dealt
+});
+
+test('Fog: a 3+ roll lands normally, return damage included', () => {
+  const state = withWeather(createGame(baseConfig()), 'Fall', 'Fog');
+  const before = state.predators.find((p) => p.name === 'Eggsmeralda')!.health;
+  const hit = resolveCombat({ ...state, config: { ...state.config, rng: constantRng(0.4) } }, 'p1', 'predator', 'Eggsmeralda', 1); // roll 3
+  assert.equal(hit.predators.find((p) => p.name === 'Eggsmeralda')!.health, before - 1);
+  assert.ok(hit.players.find((p) => p.id === 'p1')!.health < state.players.find((p) => p.id === 'p1')!.health);
+});
+
+test('Fog: a miss also spares a Grub', () => {
+  const state = withWeather(createGame(baseConfig()), 'Fall', 'Fog');
+  const cardId = loadGrubCards().findIndex((c) => c.name === 'Scorpion');
+  const withGrub = { ...state, grubDecks: { ...state.grubDecks, inside: { ...state.grubDecks.inside, faceUp: { cardId, currentHealth: 3, rewardUsed: false } } } };
+  const missed = resolveCombat({ ...withGrub, config: { ...state.config, rng: constantRng(0) } }, 'p1', 'grub', 'inside', 1);
+  assert.equal(missed.grubDecks.inside.faceUp?.currentHealth, 3);
+});
+
+test('Fog: Monocle ("never miss any attacks") hits through it, and takes the return attack', () => {
+  const state = withPlayer(withWeather(createGame(baseConfig()), 'Fall', 'Fog'), 'p1', { lootDrops: ['Owl Coopone'] });
+  const before = state.predators.find((p) => p.name === 'Eggsmeralda')!.health;
+  const hit = resolveCombat({ ...state, config: { ...state.config, rng: constantRng(0) } }, 'p1', 'predator', 'Eggsmeralda', 1);
+  assert.equal(hit.predators.find((p) => p.name === 'Eggsmeralda')!.health, before - 1);
+  assert.ok(hit.players.find((p) => p.id === 'p1')!.health < state.players.find((p) => p.id === 'p1')!.health);
 });
 
 test('Dust Storm: max attack strength is reduced by 1', () => {

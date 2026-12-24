@@ -377,6 +377,12 @@ export function attack(
         result = {
           ...result,
           players: replacePlayer(result.players, { ...afterCombatPlayer, health: restoredHealth, grubHand: updatedHand }),
+          // Keep the attack's own record in step with the damage just undone.
+          actionLog: result.actionLog.map((entry, i) =>
+            i === result.actionLog.length - 1 && entry.type === 'combatOutcome'
+              ? { ...entry, damageTaken: Math.max(0, entry.damageTaken - absorbed), damageShielded: absorbed, attackerHealthAfter: restoredHealth }
+              : entry,
+          ),
         };
       }
     }

@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { html } from 'htm/preact';
 import {
   createGame,
@@ -35,6 +35,10 @@ import { MobilePlay } from './components/mobilePlay.js';
 import { MobilePlayerSheet } from './components/mobilePlayerSheet.js';
 import { DieRoll } from './components/dieRoll.js';
 import { HowToPlay } from './components/howToPlay.js';
+import { CombatScene } from './components/combatScene.js';
+import { EffectsControls } from './components/effectsControls.js';
+import { splitCombat, outcomeSentence } from './combatSteps.js';
+import { useEffects } from './effects.js';
 
 const SEASON_ORDER = ['Spring', 'Summer', 'Fall'];
 
@@ -112,6 +116,8 @@ function formatLogEntry(action, playerNames) {
         ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> for production (needed ${action.threshold}+)${methodNote} — gained ${action.eggAmount} egg${action.eggAmount > 1 ? 's' : ''}.`
         : html`${name(action.playerId)} rolled a <b>${action.roll}</b> for production (needed ${action.threshold}+)${methodNote} — no egg this time.`;
     }
+    case 'combatOutcome':
+      return outcomeSentence(action, name);
     // Every roll made while resolving a single Attack — a Predator's own
     // effect roll, a Grub's defend roll, or Fog's dodge roll (see
     // engine/src/types.ts's CombatRollLogEntry). Multiple can ride along
@@ -309,7 +315,14 @@ function App() {
   // it) doesn't replay every past roll's animation at once — only entries
   // added *after* that point count as "new."
   const seenLogLengthRef = useRef(null);
-  useEffect(() => {
+  // Attacks waiting to play (or playing) in the full-screen combat scene,
+  // oldest first. Fed by the same "what's new in actionLog" check as the
+  // die, so it plays for everyone at the table, not just the attacker.
+  const [combatQueue, setCombatQueue] = useState([]);
+  const { pace } = useEffects();
+  // A layout effect, not a plain one: it runs before the browser paints, so
+  // the finished board never flashes up ahead of the scene.
+  useLayoutEffect(() => {
     const log = gameState?.actionLog;
     if (!log) return;
     if (seenLogLengthRef.current === null) {
@@ -319,7 +332,16 @@ function App() {
     const prevLength = seenLogLengthRef.current;
     seenLogLengthRef.current = log.length;
     if (log.length <= prevLength) return; // e.g. a fresh game just started
-    const newEntries = log.slice(prevLength);
+    const allNew = log.slice(prevLength);
+    const { attacks, rest } = splitCombat(allNew);
+    const playScenes = pace !== 'off' && attacks.length > 0;
+    if (playScenes) {
+      const scenes = attacks.map((a, i) => ({ ...a, key: `${prevLength}-${i}` }));
+      // One action makes at most two attacks. More than that means this
+      // device was away and is catching up: show only the latest.
+      setCombatQueue((queue) => (scenes.length > 2 ? scenes.slice(-1) : [...queue, ...scenes]));
+    }
+    const newEntries = playScenes ? rest : allNew;
     // Last-in-first-shown: if one dispatch logged more than one roll (Fog's
     // dodge roll alongside the target's own effect roll), the later one is
     // what actually decided the outcome.
@@ -677,6 +699,8 @@ function App() {
     setStartingLocations({});
     setMyPlayerId(null);
     setGameState(null);
+    setCombatQueue([]);
+    seenLogLengthRef.current = null;
     setDayEndPending(false);
     setPendingPick(null);
     setSoloFlow(false);
@@ -759,7 +783,8 @@ function App() {
     />`;
   }
 
-  if (screen === 'gameOver') {
+  // The blow that ends the game gets to finish playing first.
+  if (screen === 'gameOver' && combatQueue.length === 0) {
     const won = gameState.won;
     const predatorsDefeated = gameState.predators.filter((p) => p.defeated).length;
     const survivors = gameState.players.filter((p) => p.alive).length;
@@ -844,7 +869,12 @@ function App() {
   const opponents = gameState.players.filter((p) => p.id !== myPlayer.id);
   // Full history, newest first — the rail panel is a persistent scrollable
   // log now (not a small popup), so there's no reason to cap it.
-  const recentLog = gameState.actionLog.filter((a) => formatLogEntry(a, playerNames)).slice().reverse();
+  // An attack's own action entry says less than the outcome logged just
+  // before it, so only games started before outcomes existed still show it.
+  const recentLog = gameState.actionLog
+    .filter((a, i, log) => !(/^attack(WithCompanion)?$/.test(a.type) && log[i - 1]?.type === 'combatOutcome'))
+    .filter((a) => formatLogEntry(a, playerNames))
+    .reverse();
 
   // Function, not a hoisted vnode — reused for both mobile's bottom sheet
   // (unchanged, "Traits & Cards" overlay in mobilePlayerSheet.js) and, for
@@ -896,6 +926,15 @@ function App() {
 
   return html`
     <div class="game">
+      ${combatQueue.length > 0 &&
+      html`<${CombatScene}
+        key=${combatQueue[0].key}
+        state=${gameState}
+        outcome=${combatQueue[0].outcome}
+        rolls=${combatQueue[0].rolls}
+        playerNames=${playerNames}
+        onDone=${() => setCombatQueue((queue) => queue.filter((c) => c !== combatQueue[0]))}
+      />`}
       ${error && html`<div class="error-banner">${error}</div>`}
       ${dossierTargetId &&
       html`<${TargetDossier}
@@ -948,6 +987,7 @@ function App() {
           )}
         </div>
         <div class="gs-spacer"></div>
+        <${EffectsControls} />
         <button type="button" class="howto-icon-btn" title="How to Play" onClick=${() => setShowHowToPlay(true)}>?</button>
         <button type="button" class="table-view-toggle" onClick=${() => setTableView((v) => !v)}>
           ⤢ ${tableView ? 'Exit table view' : 'Table view'}

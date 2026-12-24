@@ -4,6 +4,7 @@ import { rollDie, RNG, GameState, Season } from '../types.js';
 import { seasonCardList } from '../data.js';
 import { WeatherEffect } from './types.js';
 import { isImmuneToWeather, peekRollIntercept } from './chickens.js';
+import { PREDATOR_LOOT } from './predators.js';
 import { shuffle } from '../random.js';
 
 export const WEATHER_EFFECTS: Record<string, WeatherEffect> = {
@@ -80,10 +81,17 @@ export const WEATHER_EFFECTS: Record<string, WeatherEffect> = {
     onTurnEnd: () => ({ discardChoice: ['food', 'egg'] }),
   },
   Fog: {
+    // "Roll before every attack. If 1-2, your attack misses. (Take no
+    // return damage)" — both halves: predatorDodges stops the attacker's
+    // damage, dodged stops the return attack.
     onAttack: (ctx, rng: RNG) => {
+      // Monocle ("Never miss any attacks") cancels the miss as a whole, so
+      // its holder also doesn't get the "no return damage" half.
+      const attacker = ctx.state.players.find((p) => p.id === ctx.attackerId);
+      if (attacker?.lootDrops.some((name) => PREDATOR_LOOT[name]?.neverMissesAttacks)) return {};
       const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
       const triggered = roll <= 2;
-      return { ...(triggered ? { dodged: true } : {}), rollLog: [{ kind: 'fogDodge', roll, triggered, effectText: null }] };
+      return { ...(triggered ? { dodged: true, predatorDodges: true } : {}), rollLog: [{ kind: 'fogDodge', roll, triggered, effectText: null }] };
     },
   },
   'Dust Storm': {

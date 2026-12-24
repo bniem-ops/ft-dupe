@@ -331,7 +331,7 @@ export interface GameState {
   // (never dispatched, so reducer.ts's switch never needs a case for them) —
   // every stage 2/3 player's production roll, visible in the UI's toast/log
   // for trust, whether or not it paused for a reveal decision.
-  actionLog: (Action | ProductionRollLogEntry | CombatRollLogEntry | WeatherRollLogEntry)[];
+  actionLog: (Action | ProductionRollLogEntry | CombatRollLogEntry | CombatOutcomeLogEntry | WeatherRollLogEntry)[];
   // Phase 11j: board-placed eggs anyone at that location can collect
   // (Bacaw!, Dedication) — a shared resource on the map, not a per-player one.
   boardEggs: Partial<Record<Location, number>>;
@@ -505,6 +505,37 @@ export interface CombatRollLogEntry extends CombatRollLogItem {
   playerId: string; // the attacker
   targetType: 'predator' | 'grub';
   targetName: string; // predator name, or the Grub card's own name
+}
+
+// What one attack actually did, after every roll and ability was applied —
+// one entry per resolveCombat call, appended after that attack's
+// CombatRollLogEntry items. The UI's combat scene and log both read this
+// rather than re-deriving results by comparing states, which can't tell
+// "hit for 2, healed 1" apart from "hit for 1". Purely a record: nothing in
+// the engine reads it back.
+export interface CombatOutcomeLogEntry {
+  type: 'combatOutcome';
+  playerId: string; // the attacker
+  targetType: 'predator' | 'grub';
+  targetName: string;
+  targetStage: Stage | null; // null for Grubs, which have no stages
+  strength: number; // the attack strength declared (and paid for)
+  missed: boolean; // the target avoided the attack
+  dodged: boolean; // the attacker avoided the return attack
+  damageDealt: number; // damage that reached the target, before any self-heal
+  targetHealed: number;
+  targetHealthBefore: number;
+  targetHealthAfter: number; // before any on-defeat revive
+  targetMaxHealth: number;
+  damageTaken: number; // return damage that reached the attacker
+  damageShielded: number; // absorbed by a held Grub (Plots & Ploys)
+  attackerHealthBefore: number;
+  attackerHealthAfter: number;
+  attackerMaxHealth: number;
+  othersHurt: { playerId: string; damage: number; fell: boolean }[]; // splash, or a redirect onto a Tank
+  attackerFell: boolean;
+  defeated: boolean;
+  revivedWithHealth: number | null; // Gravekeeper Fowl's on-defeat revive
 }
 
 // A per-turn Weather roll made outside of combat — Tornado's onTurnStart
