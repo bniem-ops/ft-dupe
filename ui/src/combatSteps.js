@@ -46,7 +46,7 @@ function rollCaption(roll, name) {
   switch (roll.kind) {
     case 'fogDodge':
       return roll.triggered
-        ? { title: 'Fog', text: `The fog hides ${name} from the return attack.` }
+        ? { title: 'Fog', text: `${name} can’t see a thing. The attack will miss!` }
         : { title: 'Fog', text: 'The fog changes nothing.' };
     case 'evasion':
       return roll.triggered
@@ -100,6 +100,7 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
   rolls.filter((r) => r.kind !== 'revive').forEach(addRoll);
 
   // The chicken's own attack.
+  const lostInFog = o.missed && rolls.some((r) => r.kind === 'fogDodge' && r.triggered);
   const hitHealth = Math.max(0, o.targetHealthBefore - o.damageDealt);
   if (o.missed) {
     add({
@@ -108,7 +109,7 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
       duration: TIMING.blow,
       impactAt: TIMING.impactAt,
       title: 'Miss!',
-      text: `${o.targetName} avoids the attack.`,
+      text: lostInFog ? 'Lost in the fog. No return attack either.' : `${o.targetName} avoids the attack.`,
       pops: [{ side: 'target', text: 'MISS', tone: 'miss' }],
       sounds: [{ name: 'whoosh', at: 120 }],
     }, { targetHealth: hitHealth });
@@ -149,7 +150,7 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
       pops: [{ side: 'attacker', text: `−${o.damageTaken}`, tone: 'damage' }],
       sounds: [{ name: 'whoosh', at: 60 }, { name: 'claw', at: TIMING.impactAt }],
     }, { attackerHealth: o.attackerHealthAfter });
-  } else if (o.dodged || o.damageShielded > 0) {
+  } else if ((o.dodged && !lostInFog) || o.damageShielded > 0) {
     add({
       kind: 'counter',
       missed: true,

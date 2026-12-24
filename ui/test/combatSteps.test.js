@@ -60,3 +60,10 @@ test('the log sentence says what happened', () => {
   assert.equal(outcomeSentence(outcome({ missed: true, damageDealt: 0, damageTaken: 0 }), nameOf), 'Ann attacked Cleopoultra and missed.');
   assert.match(outcomeSentence(outcome({ defeated: true, othersHurt: [{ playerId: 'p2', damage: 1, fell: false }] }), nameOf), /Bo took 1\. Defeated!$/);
 });
+
+test('a Fog miss is one beat: no separate dodge afterwards', () => {
+  const o = outcome({ missed: true, dodged: true, damageDealt: 0, targetHealthAfter: 4, damageTaken: 0, attackerHealthAfter: 4 });
+  const steps = buildCombatSteps({ outcome: o, rolls: [roll('fogDodge', { roll: 1, triggered: true }), roll('predatorEffect')] }, nameOf);
+  assert.deepEqual(kinds(steps), ['intro', 'roll', 'roll', 'strike']);
+  assert.match(steps[3].text, /fog/);
+});
