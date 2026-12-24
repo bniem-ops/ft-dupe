@@ -37,6 +37,8 @@ import { MobilePlayerSheet } from './components/mobilePlayerSheet.js';
 import { DieRoll } from './components/dieRoll.js';
 import { HowToPlay } from './components/howToPlay.js';
 import { CombatScene } from './components/combatScene.js';
+import { FlockIntro } from './components/flockIntro.js';
+import { Loading, Village, BarnDoors, useBarnDoors, useMotion } from './components/opening.js';
 import { EffectsControls } from './components/effectsControls.js';
 import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
 import { actionSentence } from './actionSentences.js';
@@ -58,6 +60,9 @@ function rollCaption(entry) {
   return null;
 }
 const SESSION_STORAGE_KEY = 'flockSessionCode';
+// How long a refresh waits to hear about its saved game before offering the
+// entry screen instead. If the answer turns up later it still takes over.
+const RECONNECT_WAIT_MS = 10000;
 
 // A refresh (or a reopened tab) shouldn't lose your place in a session —
 // the actual GameState already lives in Firestore, so all that's missing
@@ -263,7 +268,7 @@ function buildDayEndReveal(before, discardSide, exchanges, after) {
 }
 
 function App() {
-  const [screen, setScreen] = useState('entry');
+  const [screen, setScreen] = useState(() => (remoteSession.isConfigured() && readStoredSessionCode() ? 'loading' : 'entry'));
   const [gameState, setGameState] = useState(null);
   const [error, setError] = useState(null);
   const [dayEndPending, setDayEndPending] = useState(false);
@@ -427,7 +432,11 @@ function App() {
   useEffect(() => {
     if (!sessionCode) return undefined;
     const unsubscribe = remoteSession.subscribe(sessionCode, (doc) => {
-      if (!doc) return;
+      if (!doc) {
+        // A saved code whose session is gone: nothing to wait for.
+        setScreen((current) => (current === 'loading' ? 'entry' : current));
+        return;
+      }
       setHostConfig(doc.hostConfig ?? null);
       setSeats(doc.seats ?? {});
       setPredators(doc.predators ?? null);
@@ -477,6 +486,31 @@ function App() {
     });
     return unsubscribe;
   }, [sessionCode, myPlayerId, soloFlow]);
+
+  useEffect(() => {
+    if (screen !== 'loading') return undefined;
+    const timer = setTimeout(() => setScreen('entry'), RECONNECT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [screen]);
+
+  // The loading screen in index.html has done its job once there's a real
+  // one behind it.
+  useEffect(() => {
+    const boot = document.getElementById('boot');
+    boot.classList.add('is-leaving');
+    setTimeout(() => boot.remove(), 450);
+  }, []);
+
+  const { shown, doors } = useBarnDoors(screen);
+  const { still, factor: motionPace } = useMotion();
+  // Only for a device that just came through the draft, not for one
+  // reconnecting to a game in progress.
+  const [showFlockIntro, setShowFlockIntro] = useState(false);
+  const previousScreenRef = useRef(screen);
+  useLayoutEffect(() => {
+    setShowFlockIntro(screen === 'game' && previousScreenRef.current === 'chickenDraft' && !still);
+    previousScreenRef.current = screen;
+  }, [screen]);
 
   // A screen change always means something already handled whatever error
   // (if any) led to it — an error banner should never survive into a
@@ -767,42 +801,52 @@ function App() {
     remoteSession.lockInChicken(sessionCode, myPlayerId, chickenName, startingLocation).catch((e) => setError(e.message));
   }
 
-  if (screen === 'entry') {
-    return html`<${Entry} onHost=${handleHost} onJoin=${handleJoinByCode} onSolo=${handleGoToSoloSetup} error=${error} />`;
-  }
-
-  if (screen === 'soloSetup') {
-    return html`<${SoloSetup} onStart=${handleStartSolo} error=${error} />`;
-  }
-
-  if (screen === 'lobby') {
-    return html`<${Lobby}
-      role=${isHost ? 'host' : 'guest'}
-      code=${sessionCode}
-      hostConfig=${hostConfig}
-      seats=${seats}
-      myPlayerId=${myPlayerId}
-      onUpdateHostConfig=${handleUpdateHostConfig}
-      onStart=${handleStartDraft}
-      onToggleReady=${handleToggleReady}
-      onLeave=${leaveSession}
-      error=${error}
-    />`;
-  }
-
-  if (screen === 'chickenDraft') {
-    const seatIds = Array.from({ length: hostConfig.playerCount }, (_, i) => `p${i + 1}`);
+  // Everything before the board shares one backdrop, so it keeps drifting
+  // from screen to screen instead of starting over.
+  const openingScreen = () => {
+    if (shown === 'loading') return html`<${Loading} key="loading" text="Finding your flock…" />`;
+    if (shown === 'entry') {
+      return html`<${Entry} key="entry" onHost=${handleHost} onJoin=${handleJoinByCode} onSolo=${handleGoToSoloSetup} error=${error} />`;
+    }
+    if (shown === 'soloSetup') return html`<${SoloSetup} key="soloSetup" onStart=${handleStartSolo} error=${error} />`;
+    if (shown === 'lobby') {
+      return html`<${Lobby}
+        key="lobby"
+        role=${isHost ? 'host' : 'guest'}
+        code=${sessionCode}
+        hostConfig=${hostConfig}
+        seats=${seats}
+        myPlayerId=${myPlayerId}
+        onUpdateHostConfig=${handleUpdateHostConfig}
+        onStart=${handleStartDraft}
+        onToggleReady=${handleToggleReady}
+        onLeave=${leaveSession}
+        error=${error}
+      />`;
+    }
     return html`<${ChickenDraft}
+      key="chickenDraft"
       predators=${predators}
       candidates=${dealtChickens[myPlayerId]}
       allCandidates=${dealtChickens}
       lockedIn=${chosenChicken[myPlayerId] ?? null}
-      seatIds=${seatIds}
+      seatIds=${Array.from({ length: hostConfig.playerCount }, (_, i) => `p${i + 1}`)}
       seats=${seats}
       chosenChicken=${chosenChicken}
       myPlayerId=${myPlayerId}
       onLockIn=${handleLockIn}
     />`;
+  };
+
+  if (shown !== 'game' && shown !== 'gameOver') {
+    return html`
+      <div class=${`opening ${still ? 'is-still' : ''}`} style=${{ '--pace': motionPace }}>
+        <${Village} />
+        ${openingScreen()}
+        <${EffectsControls} />
+        ${doors && html`<${BarnDoors} phase=${doors} />`}
+      </div>
+    `;
   }
 
   // The blow that ends the game gets to finish playing first.
@@ -948,7 +992,9 @@ function App() {
 
   return html`
     <div class="game">
+      ${showFlockIntro && html`<${FlockIntro} state=${gameState} playerNames=${playerNames} onDone=${() => setShowFlockIntro(false)} />`}
       ${combatQueue.length > 0 &&
+      !showFlockIntro &&
       html`<${CombatScene}
         key=${combatQueue[0].key}
         state=${gameState}

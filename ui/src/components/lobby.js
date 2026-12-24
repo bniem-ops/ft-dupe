@@ -1,5 +1,8 @@
 import { html } from 'htm/preact';
+import { useEffect, useState } from 'preact/hooks';
 import { DifficultySettings, DifficultyBlurb } from './createGame.js';
+import { Egg, useSoundOnIncrease } from './opening.js';
+import { PLAYER_COLORS } from './board.js';
 
 function FlockSizeField({ value, onChange, minPlayers, eggspansion }) {
   const maxPlayers = eggspansion ? 6 : 5;
@@ -26,28 +29,37 @@ function FlockSizeField({ value, onChange, minPlayers, eggspansion }) {
   `;
 }
 
-function PerchRow({ seat, isHost }) {
-  if (!seat) {
-    return html`
-      <div class="perch-row perch-empty">
-        <div class="perch-avatar perch-avatar-empty">+</div>
-        <div class="perch-info">
-          <div class="perch-name ref-text">Empty perch</div>
-        </div>
-      </div>
-    `;
-  }
+// Each player is an egg in a nest, in the color their bird will wear on the
+// board. It drops in when they arrive and cracks when they ready up; the
+// draft is where it hatches.
+function PerchRow({ seat, color, isHost }) {
+  const cracked = seat && (isHost || seat.ready);
   return html`
-    <div class="perch-row">
-      <div class="perch-avatar">${seat.name.charAt(0).toUpperCase()}</div>
-      <div class="perch-info">
-        <div class="perch-name">${seat.name}</div>
+    <div class=${`perch-row ${seat ? 'is-taken' : 'perch-empty'} ${cracked ? 'is-ready' : ''}`} style=${{ '--seat': color }}>
+      <div class="perch-nest">
+        ${seat && html`<${Egg} color=${color} state=${cracked ? 'cracked' : 'whole'} />`}
+        <span class="perch-straw"></span>
       </div>
-      ${isHost
+      <div class="perch-info">
+        ${seat ? html`<div class="perch-name">${seat.name}</div>` : html`<div class="perch-name ref-text">Empty perch</div>`}
+      </div>
+      ${seat &&
+      (isHost
         ? html`<span class="perch-host-tag">HOST</span>`
-        : html`<span class=${`perch-ready ${seat.ready ? 'is-ready' : ''}`}>${seat.ready ? 'Ready' : 'Not ready'}</span>`}
+        : html`<span key=${String(!!seat.ready)} class=${`perch-ready ${seat.ready ? 'is-ready' : ''}`}>${seat.ready ? 'Ready' : 'Not ready'}</span>`)}
     </div>
   `;
+}
+
+function CopyCodeButton({ code }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1800);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = () => navigator.clipboard?.writeText(code).then(() => setCopied(true)).catch(() => {});
+  return html`<button type="button" class=${`roost-copy-btn ${copied ? 'is-copied' : ''}`} onClick=${copy}>${copied ? 'Copied!' : 'Copy code'}</button>`;
 }
 
 // One component for both roles, per HANDOFF.md — host gets editable
@@ -62,11 +74,11 @@ export function Lobby({ role, code, hostConfig, seats, myPlayerId, onUpdateHostC
   const hostName = seats.p1?.name ?? 'Host';
   const unreadyNames = seatIds.filter((id) => id !== 'p1' && seats[id] && !seats[id].ready).map((id) => seats[id].name);
   const mySeat = seats[myPlayerId];
+  useSoundOnIncrease(filledCount, 'pop');
+  useSoundOnIncrease(seatIds.filter((id) => seats[id]?.ready).length, 'crack');
 
   return html`
     <div class="entry-screen">
-      <div class="entry-backdrop"></div>
-      <div class="entry-scrim"></div>
       <div class="roost-card">
         <div class="roost-header">
           <span class="roost-title">${isHost ? 'THE ROOST' : `${hostName.toUpperCase()}'S ROOST`}</span>
@@ -76,8 +88,10 @@ export function Lobby({ role, code, hostConfig, seats, myPlayerId, onUpdateHostC
           <div class="roost-header-spacer"></div>
           <div class="roost-code">
             <span class="roost-code-label">CODE</span>
-            <span class="roost-code-value">${code}</span>
-            ${isHost && html`<button type="button" class="roost-copy-btn" onClick=${() => navigator.clipboard?.writeText(code)}>Copy code</button>`}
+            <span class="roost-code-value" aria-label=${code}>
+              ${code.split('').map((c, i) => html`<span key=${i} aria-hidden="true" style=${{ '--i': i }}>${c}</span>`)}
+            </span>
+            ${isHost && html`<${CopyCodeButton} code=${code} />`}
           </div>
           <button type="button" class="roost-leave-btn" onClick=${onLeave}>Leave</button>
         </div>
@@ -87,7 +101,7 @@ export function Lobby({ role, code, hostConfig, seats, myPlayerId, onUpdateHostC
         <div class="roost-body">
           <div class="roost-perches">
             <div class="roost-perches-label">PERCHES · ${filledCount} OF ${seatIds.length}</div>
-            ${seatIds.map((id) => html`<${PerchRow} key=${id} seat=${seats[id]} isHost=${id === 'p1'} />`)}
+            ${seatIds.map((id, i) => html`<${PerchRow} key=${id} seat=${seats[id]} color=${PLAYER_COLORS[i]} isHost=${id === 'p1'} />`)}
           </div>
 
           <div class="roost-settings">
@@ -126,7 +140,7 @@ export function Lobby({ role, code, hostConfig, seats, myPlayerId, onUpdateHostC
           </div>
           <div class="roost-footer-spacer"></div>
           ${isHost
-            ? html`<button type="button" class="roost-start-btn" disabled=${!allFilled} onClick=${onStart}>START GAME</button>`
+            ? html`<button type="button" class=${`roost-start-btn ${allFilled ? 'is-go' : ''}`} disabled=${!allFilled} onClick=${onStart}>START GAME</button>`
             : html`<button type="button" class=${`roost-ready-btn ${mySeat?.ready ? 'is-ready' : ''}`} onClick=${() => onToggleReady(!mySeat?.ready)}>
                 ${mySeat?.ready ? '✓ READY' : 'READY'}
               </button>`}

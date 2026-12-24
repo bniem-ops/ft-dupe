@@ -1,9 +1,17 @@
 import { html } from 'htm/preact';
-import { useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { HowToPlay } from './howToPlay.js';
+import { chickenThumbPath, CHICKENS_WITH_ART } from '../chickenArt.js';
 
 const CODE_LENGTH = 4;
 const NAME_STORAGE_KEY = 'flockName';
+
+// Four birds from the roster, different every visit, dealt out around the
+// menu like cards on a table.
+function dealFan() {
+  const deck = [...CHICKENS_WITH_ART];
+  return Array.from({ length: 4 }, () => deck.splice(Math.floor(Math.random() * deck.length), 1)[0]);
+}
 
 // One screen for every way into a game: claim a name, then either host
 // (creates a lobby with default settings you edit live once you're in it),
@@ -13,6 +21,10 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_STORAGE_KEY) ?? '');
   const [code, setCode] = useState(['', '', '', '']);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  // 'host' | 'join' while that request is on its way — reaching the lobby
+  // takes a couple of round trips, and a second tap would open a second one.
+  const [busy, setBusy] = useState(null);
+  const fan = useMemo(dealFan, []);
   const boxRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
 
   const trimmedName = name.trim();
@@ -60,14 +72,16 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
     e.preventDefault();
     if (!trimmedName) return;
     saveName();
-    onHost(trimmedName);
+    setBusy('host');
+    onHost(trimmedName).finally(() => setBusy(null));
   }
 
   function handleJoin(e) {
     e.preventDefault();
     if (!trimmedName || fullCode.length !== CODE_LENGTH) return;
     saveName();
-    onJoin(trimmedName, fullCode);
+    setBusy('join');
+    onJoin(trimmedName, fullCode).finally(() => setBusy(null));
   }
 
   function handleSolo(e) {
@@ -79,12 +93,19 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
 
   return html`
     <div class="entry-screen">
-      <div class="entry-backdrop"></div>
-      <div class="entry-scrim"></div>
       <div class="entry-stack">
+        <div class="entry-fan" aria-hidden="true">
+          ${fan.map((name, i) => html`<div key=${name} class=${`entry-fan-card is-${i + 1}`}><img src=${chickenThumbPath(name)} alt="" /></div>`)}
+        </div>
         <div class="entry-card">
           <div class="entry-title">
-            <div class="entry-wordmark">FLOCK TOGETHER</div>
+            <div class="entry-wordmark is-dropping" aria-label="Flock Together">
+              ${['FLOCK', 'TOGETHER'].map(
+                (word, w) => html`<span key=${word} class="entry-word" aria-hidden="true">
+                  ${word.split('').map((letter, i) => html`<span key=${i} style=${{ '--i': w * 5 + i }}>${letter}</span>`)}
+                </span>`,
+              )}
+            </div>
             <div class="entry-tagline">Survive the season. Keep the flock fed.</div>
           </div>
 
@@ -103,8 +124,8 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
           </div>
 
           <div class="entry-actions">
-            <button type="button" class="entry-host-btn" disabled=${!trimmedName} onClick=${handleHost}>
-              HOST A FLOCK
+            <button type="button" class="entry-host-btn" disabled=${!trimmedName || busy} onClick=${handleHost}>
+              ${busy === 'host' ? 'OPENING THE COOP…' : 'HOST A FLOCK'}
             </button>
             <div class="entry-host-hint">Opens a lobby — you pick the settings while others arrive.</div>
 
@@ -117,7 +138,7 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
                     key=${i}
                     ref=${boxRefs[i]}
                     type="text"
-                    class="entry-code-box"
+                    class=${`entry-code-box ${char ? 'is-filled' : ''}`}
                     maxlength=${CODE_LENGTH}
                     value=${char}
                     onInput=${(e) => handleBoxInput(i, e)}
@@ -128,16 +149,16 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
               <button
                 type="button"
                 class="entry-join-btn"
-                disabled=${!trimmedName || fullCode.length !== CODE_LENGTH}
+                disabled=${!trimmedName || fullCode.length !== CODE_LENGTH || busy}
                 onClick=${handleJoin}
               >
-                JOIN
+                ${busy === 'join' ? '…' : 'JOIN'}
               </button>
             </div>
           </div>
 
           <div class="entry-solo">
-            Playing alone?
+            Playing alone?${' '}
             <a href="#" onClick=${handleSolo}>Start a solo roost →</a>
           </div>
         </div>

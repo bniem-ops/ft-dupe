@@ -2,7 +2,7 @@ import { html } from 'htm/preact';
 import { useEffects, setEffects, PACES } from '../effects.js';
 
 const PACE_LABEL = { normal: '1×', fast: '2×', off: 'Off' };
-const PACE_TITLE = { normal: 'Combat scenes: normal speed', fast: 'Combat scenes: double speed', off: 'Combat scenes: off' };
+const PACE_TITLE = { normal: 'Animations: normal speed', fast: 'Animations: double speed', off: 'Animations: off' };
 
 export function EffectsControls() {
   const { sound, pace } = useEffects();

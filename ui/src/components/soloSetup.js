@@ -9,15 +9,16 @@ export function SoloSetup({ onStart, error }) {
   const [eggspansion, setEggspansion] = useState(false);
   const [difficulty, setDifficulty] = useState(4);
 
+  const [busy, setBusy] = useState(false);
+
   function handleSubmit(e) {
     e.preventDefault();
-    onStart({ difficulty, eggspansion });
+    setBusy(true);
+    onStart({ difficulty, eggspansion }).finally(() => setBusy(false));
   }
 
   return html`
     <div class="entry-screen">
-      <div class="entry-backdrop"></div>
-      <div class="entry-scrim"></div>
       <div class="entry-card solo-setup-card">
         <div class="entry-title">
           <div class="entry-wordmark">SOLO ROOST</div>
@@ -31,7 +32,7 @@ export function SoloSetup({ onStart, error }) {
             onChangeEggspansion=${setEggspansion}
             onChangeDifficulty=${setDifficulty}
           />
-          <button type="submit" class="entry-host-btn">START</button>
+          <button type="submit" class="entry-host-btn" disabled=${busy}>${busy ? 'SETTING THE TABLE…' : 'START'}</button>
         </form>
       </div>
     </div>

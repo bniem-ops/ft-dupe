@@ -1,0 +1,1061 @@
+/* Everything that moves before the board: loading, entry, solo setup, lobby,
+   chicken draft, and the flock intro. Layout for those screens is still in
+   styles.css; this file adds the backdrop, the pieces and the motion on top.
+   As in combat-scene.css, durations are multiplied by --pace. */
+
+.opening {
+  --pop: cubic-bezier(0.2, 1.5, 0.4, 1);
+  position: relative;
+  min-height: 100vh;
+  background: #17120d;
+}
+
+.opening > .fx-controls {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 20;
+}
+
+.opening > .fx-controls .fx-btn {
+  background: rgba(43, 32, 20, 0.85);
+}
+
+/* On a phone they'd cover something, so they go under the screen instead. */
+@media (max-width: 900px) {
+  .opening {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .opening > .loading-screen,
+  .opening > .entry-screen,
+  .opening > .draft-screen {
+    flex: 1 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .opening > .fx-controls {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    z-index: 1;
+    justify-content: center;
+    padding: 8px 0 14px;
+  }
+
+  .opening > .draft-screen + .fx-controls {
+    background: #1e150d;
+  }
+}
+
+/* --- Loading --- */
+.loading-screen {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--gs-parchment);
+  text-align: center;
+}
+
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: radial-gradient(circle at 50% 42%, #4a3826, #17120d 72%);
+  transition: opacity 400ms ease-out;
+}
+
+#boot.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-screen .egg {
+  width: 104px;
+  color: #ecd9b4;
+  transform-origin: 50% 92%;
+  animation: egg-rock 1.7s ease-in-out infinite;
+}
+
+.loading-shadow {
+  width: 96px;
+  height: 14px;
+  margin: -6px 0 26px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  filter: blur(5px);
+}
+
+.loading-screen .entry-wordmark {
+  font-size: clamp(26px, 7.6vw, 34px);
+}
+
+.loading-text {
+  margin-top: 12px;
+  padding: 0 24px;
+  font: italic 400 17px var(--font-flavor);
+  color: rgba(239, 226, 198, 0.8);
+}
+
+/* --- Egg --- */
+.egg {
+  position: relative;
+  display: block;
+  aspect-ratio: 100 / 130;
+  color: #ecd9b4;
+}
+
+.egg svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.egg-top {
+  clip-path: polygon(0 0, 100% 0, 100% 46%, 86% 54%, 74% 44%, 60% 56%, 46% 42%, 32% 55%, 18% 43%, 0 51%);
+}
+
+.egg-bottom {
+  clip-path: polygon(0 50%, 18% 42%, 32% 54%, 46% 41%, 60% 55%, 74% 43%, 86% 53%, 100% 45%, 100% 100%, 0 100%);
+}
+
+.egg-crack path {
+  fill: none;
+  stroke: #2b1a0c;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-dasharray: 150;
+  animation: egg-crack calc(320ms * var(--pace)) ease-out backwards;
+}
+
+.egg.is-hatched .egg-crack {
+  display: none;
+}
+
+.egg.is-hatched .egg-top {
+  animation: egg-top calc(600ms * var(--pace)) ease-in forwards;
+}
+
+.egg.is-hatched .egg-bottom {
+  animation: egg-bottom calc(600ms * var(--pace)) ease-in forwards;
+}
+
+/* --- Village backdrop --- */
+.village {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.village-ground {
+  position: absolute;
+  inset: -8%;
+  background: url('assets/boards/board-normal.jpg') 50% 62% / cover;
+  opacity: 0.8;
+  animation: village-drift 46s ease-in-out infinite alternate;
+}
+
+.village-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(23, 18, 13, 0.3) 0%, rgba(23, 18, 13, 0.88) 92%);
+}
+
+.village-mote {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe9a8 0%, rgba(255, 200, 90, 0.5) 40%, transparent 70%);
+  opacity: 0;
+  animation: village-mote 10s ease-in-out infinite;
+}
+
+/* --- Screens arriving --- */
+.entry-stack .entry-card,
+.entry-howto-btn,
+.solo-setup-card,
+.roost-card {
+  animation: card-rise calc(560ms * var(--pace)) var(--pop) backwards;
+}
+
+.entry-howto-btn {
+  animation-delay: calc(140ms * var(--pace));
+}
+
+.opening .error-banner {
+  margin: 0;
+  animation: nudge calc(380ms * var(--pace)) ease-out;
+}
+
+.roost-card > .error-banner {
+  margin: 12px 24px 0;
+}
+
+/* styles.css turns every hovered button cream, which hides light text (and
+   sticks after a tap on phones). These keep their own color and brighten. */
+.opening .entry-host-btn:hover:not(:disabled),
+.opening .roost-start-btn:hover:not(:disabled),
+.opening .roost-copy-btn:not(.is-copied):hover:not(:disabled),
+.opening .draft-lockin-btn:hover:not(:disabled),
+.opening .pill.selected:hover:not(:disabled),
+.opening .draft-start-pill.is-selected:hover:not(:disabled) {
+  background: var(--gs-ochre);
+  filter: brightness(1.08);
+}
+
+.opening .entry-join-btn:hover:not(:disabled) {
+  background: rgba(95, 127, 78, 0.9);
+}
+
+.opening .roost-ready-btn:hover:not(:disabled) {
+  background: rgba(125, 156, 79, 0.4);
+}
+
+.opening .roost-leave-btn:hover:not(:disabled),
+.opening .pill:not(.selected):hover:not(:disabled),
+.opening .draft-start-pill:not(.is-selected):hover:not(:disabled),
+.opening .draft-tab:not(.is-open):hover:not(:disabled) {
+  background: rgba(240, 227, 196, 0.14);
+}
+
+.opening .draft-tab.is-open:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--gs-page-light), var(--gs-page-dark));
+}
+
+/* Buttons give a little under the finger. */
+.opening button:not(:disabled) {
+  transition: transform calc(120ms * var(--pace)) ease-out, filter 120ms;
+}
+
+.opening button:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+}
+
+.opening .pill.selected {
+  animation: pill-pop calc(260ms * var(--pace)) var(--pop);
+}
+
+/* --- Entry --- */
+.entry-stack {
+  box-sizing: border-box;
+}
+
+.entry-stack .entry-card,
+.entry-howto-btn {
+  z-index: 2;
+}
+
+.entry-howto-btn {
+  position: relative;
+}
+
+.entry-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.entry-word:first-child {
+  margin-right: 0.32em;
+}
+
+.entry-word > span {
+  display: inline-block;
+  animation: letter-drop calc(520ms * var(--pace)) var(--pop) backwards;
+  animation-delay: calc((180ms + var(--i) * 38ms) * var(--pace));
+}
+
+.entry-fan-card {
+  position: absolute;
+  z-index: 1;
+  width: 190px;
+  aspect-ratio: 896 / 1200;
+  border: 5px solid var(--gs-page-light);
+  border-radius: 7px;
+  background: var(--gs-page-dark);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  transform: translate(var(--x), var(--y)) rotate(var(--tilt));
+  animation:
+    fan-deal calc(700ms * var(--pace)) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards,
+    fan-sway 6s ease-in-out infinite alternate;
+}
+
+.entry-fan-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.entry-fan-card.is-1 { left: 0; top: 0; --x: -86%; --y: 0%; --tilt: -9deg; animation-delay: calc(350ms * var(--pace)), 1.2s; }
+.entry-fan-card.is-2 { right: 0; top: 0; --x: 86%; --y: 4%; --tilt: 8deg; animation-delay: calc(450ms * var(--pace)), 0.4s; }
+.entry-fan-card.is-3 { left: 0; bottom: 0; --x: -72%; --y: -2%; --tilt: 7deg; animation-delay: calc(550ms * var(--pace)), 2s; }
+.entry-fan-card.is-4 { right: 0; bottom: 0; --x: 72%; --y: 2%; --tilt: -7deg; animation-delay: calc(650ms * var(--pace)), 1.6s; }
+
+input.entry-code-box.is-filled {
+  animation: pill-pop calc(260ms * var(--pace)) var(--pop);
+}
+
+/* Too narrow for cards either side: three peek over the top instead. */
+@media (max-width: 960px) {
+  .entry-stack {
+    margin: 0;
+    padding: 118px 16px 8px;
+  }
+
+  .entry-fan-card {
+    width: 124px;
+    left: 50%;
+    right: auto;
+    top: 18px;
+    bottom: auto;
+  }
+
+  .entry-fan-card.is-1 { left: 50%; right: auto; top: 26px; --x: -128%; --y: 0%; --tilt: -13deg; }
+  .entry-fan-card.is-2 { left: 50%; right: auto; top: 26px; --x: 28%; --y: 0%; --tilt: 13deg; }
+  .entry-fan-card.is-3 { left: 50%; right: auto; top: 14px; bottom: auto; --x: -50%; --y: 0%; --tilt: -1deg; }
+  .entry-fan-card.is-4 { display: none; }
+
+  .entry-stack .entry-card {
+    padding: 30px 24px 24px;
+  }
+}
+
+/* --- Lobby --- */
+.perch-row {
+  min-height: 76px;
+  padding: 8px 14px 8px 10px;
+  transition: background calc(300ms * var(--pace)), border-color calc(300ms * var(--pace));
+}
+
+.perch-row.is-taken {
+  border-left: 5px solid var(--seat);
+  padding-left: 6px;
+}
+
+.perch-row.is-ready {
+  background: rgba(157, 186, 108, 0.14);
+}
+
+.perch-nest {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 58px;
+}
+
+.perch-nest .egg {
+  position: absolute;
+  left: 12px;
+  bottom: 7px;
+  width: 38px;
+  transform-origin: 50% 90%;
+  animation: egg-drop calc(560ms * var(--pace)) cubic-bezier(0.3, 0.7, 0.4, 1) backwards;
+}
+
+.perch-row.is-ready .perch-nest .egg {
+  animation: egg-hop calc(480ms * var(--pace)) ease-out;
+}
+
+/* The front lip of the nest, drawn over the egg's foot. */
+.perch-straw {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 25px;
+  border-radius: 8px 8px 50% 50% / 6px 6px 100% 100%;
+  background:
+    repeating-linear-gradient(17deg, rgba(74, 44, 18, 0.55) 0 1.5px, transparent 1.5px 6px),
+    repeating-linear-gradient(-21deg, rgba(255, 232, 170, 0.5) 0 1.5px, transparent 1.5px 7px),
+    linear-gradient(180deg, #c99a4d, #7d5524);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.perch-empty .perch-nest {
+  opacity: 0.45;
+}
+
+.perch-host-tag,
+.perch-ready.is-ready {
+  animation: tag-pop calc(320ms * var(--pace)) var(--pop) backwards;
+}
+
+.roost-code-value {
+  display: flex;
+  gap: 4px;
+  letter-spacing: 0;
+}
+
+.roost-code-value span {
+  min-width: 27px;
+  padding: 4px 0;
+  border-radius: 3px;
+  background: #f4ecd6;
+  color: var(--gs-wood-900);
+  text-align: center;
+  animation: tile-flip calc(420ms * var(--pace)) ease-out backwards;
+  animation-delay: calc((260ms + var(--i) * 90ms) * var(--pace));
+}
+
+.roost-copy-btn {
+  min-width: 78px;
+}
+
+.roost-copy-btn.is-copied,
+.roost-copy-btn.is-copied:hover:not(:disabled) {
+  background: #9dba6c;
+}
+
+.roost-start-btn.is-go {
+  animation: go-glow 1.8s ease-in-out infinite;
+}
+
+@media (max-width: 900px) {
+  .roost-card {
+    margin: 16px 12px 8px;
+    overflow: clip; /* not hidden, so the footer can stick to the screen */
+  }
+
+  .roost-header {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 16px;
+  }
+
+  .roost-subtitle {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .roost-code {
+    order: 2;
+    flex: 1;
+  }
+
+  .roost-code-value {
+    flex: 1;
+  }
+
+  .roost-perches,
+  .roost-settings {
+    padding: 16px;
+  }
+
+  .roost-footer {
+    position: sticky;
+    bottom: 0;
+    padding: 14px 16px;
+    background: #2f2216;
+  }
+
+  .roost-start-btn,
+  .roost-ready-btn {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+/* --- Barn doors --- */
+.barn-doors {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+}
+
+.barn-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.2%;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 12% 88%, rgba(0, 0, 0, 0.35)),
+    repeating-linear-gradient(90deg, rgba(30, 10, 6, 0.75) 0 3px, transparent 3px 76px),
+    repeating-linear-gradient(91deg, rgba(255, 220, 190, 0.05) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #7f342a, #5c231c);
+  box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+}
+
+/* The painted frame and crossed braces. */
+.barn-door::before {
+  content: '';
+  position: absolute;
+  inset: 5% 7%;
+  border: clamp(14px, 2.4vw, 26px) solid #e4d5b4;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 13px), #e4d5b4 calc(50% - 12px) calc(50% + 12px), transparent calc(50% + 13px)),
+    linear-gradient(to bottom right, transparent calc(50% - 13px), #d8c7a2 calc(50% - 12px) calc(50% + 12px), transparent calc(50% + 13px));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+.barn-door.is-left { left: 0; --away: -102%; }
+.barn-door.is-right { right: 0; --away: 102%; }
+
+.barn-doors.is-closing .barn-door {
+  animation: door-close calc(520ms * var(--pace)) cubic-bezier(0.5, 0, 0.8, 0.6) both;
+}
+
+.barn-doors.is-opening .barn-door {
+  animation: door-open calc(760ms * var(--pace)) cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+
+/* --- Chicken draft --- */
+.draft-screen {
+  background: radial-gradient(circle at 50% 20%, rgba(74, 64, 52, 0.86), rgba(30, 21, 13, 0.95) 75%);
+}
+
+.draft-booklet-col {
+  position: relative;
+}
+
+.draft-predator-chip {
+  position: relative;
+  min-height: 48px;
+  padding-left: 58px;
+  overflow: hidden;
+  animation: chip-flip calc(460ms * var(--pace)) ease-out backwards;
+  animation-delay: calc((620ms + var(--i) * 130ms) * var(--pace));
+}
+
+.draft-predator-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 48px;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  border-right: 1px solid rgba(226, 138, 128, 0.35);
+}
+
+.draft-spread {
+  position: relative;
+  perspective: 1800px;
+}
+
+.draft-leaf {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 330px;
+  background: linear-gradient(90deg, #cfc3a4, var(--gs-page-light) 30%, var(--gs-page-dark));
+  box-shadow: 0 0 30px rgba(43, 26, 12, 0.5);
+  transform-origin: 0 50%;
+  pointer-events: none;
+  animation: leaf-turn calc(620ms * var(--pace)) ease-in-out both;
+}
+
+.draft-leaf.is-back {
+  animation-direction: reverse;
+}
+
+.draft-spread.is-turning .draft-stage-row,
+.draft-spread.is-turning .draft-page-portrait-body {
+  animation: ink-in calc(420ms * var(--pace)) ease-out backwards;
+  animation-delay: calc(260ms * var(--pace));
+}
+
+/* The small copy sits behind the full portrait until that has loaded. */
+.draft-book-art-img {
+  background-size: cover;
+  background-position: 50% 20%;
+}
+
+.draft-book-art.is-hatching .draft-book-art-img {
+  animation: hatch-pop calc(560ms * var(--pace)) var(--pop);
+}
+
+.draft-hatch {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.draft-hatch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 55%, #f7ebcb, #cfae74);
+  transition: opacity calc(300ms * var(--pace));
+}
+
+.draft-hatch.is-hatched::before {
+  opacity: 0;
+}
+
+.draft-hatch .egg {
+  width: 130px;
+  transform-origin: 50% 92%;
+  animation: egg-rock calc(900ms * var(--pace)) ease-in-out infinite;
+}
+
+.draft-hatch.is-cracked .egg {
+  animation: egg-shiver calc(180ms * var(--pace)) linear infinite;
+}
+
+.draft-hatch.is-hatched .egg {
+  animation: none;
+}
+
+.draft-stamp {
+  position: absolute;
+  z-index: 3;
+  right: 16px;
+  bottom: 22px;
+  padding: 8px 14px 9px;
+  border: 4px solid var(--gs-blood);
+  border-radius: 5px;
+  background: rgba(243, 239, 228, 0.88);
+  color: var(--gs-blood);
+  font: 400 22px var(--font-display);
+  letter-spacing: 0.05em;
+  transform: rotate(-9deg);
+  animation: stamp-slam calc(340ms * var(--pace)) cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+}
+
+.draft-spread.is-locked .draft-page-portrait {
+  animation: thud calc(260ms * var(--pace)) ease-out calc(300ms * var(--pace));
+}
+
+.draft-table-row {
+  transition: background calc(300ms * var(--pace)), border-color calc(300ms * var(--pace));
+}
+
+.draft-table-row.is-locked {
+  border-color: var(--gs-ochre);
+}
+
+.draft-table-row.is-locked .draft-table-status {
+  animation: tag-pop calc(360ms * var(--pace)) var(--pop) backwards;
+}
+
+.draft-table-spine {
+  position: relative;
+  min-height: 46px;
+  padding-left: 40px;
+  overflow: hidden;
+  transition: opacity calc(300ms * var(--pace)), background calc(300ms * var(--pace));
+}
+
+.draft-table-spine-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 20%;
+}
+
+.draft-table-spine-name {
+  white-space: normal;
+}
+
+@media (min-width: 901px) {
+  .draft-screen {
+    height: 100vh;
+  }
+
+  .draft-footer {
+    min-height: 48px;
+  }
+
+  /* Clear of the sound and speed buttons. */
+  .draft-table-panel {
+    margin-bottom: 40px;
+  }
+}
+
+@media (max-width: 900px) {
+  .draft-screen {
+    overflow: visible;
+  }
+
+  .draft-predators {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 16px;
+  }
+
+  .draft-predators-label br,
+  .draft-predators-hint {
+    display: none;
+  }
+
+  .draft-predators-cards {
+    flex-flow: column nowrap;
+    gap: 6px;
+  }
+
+  .draft-predator-note {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .draft-booklet-count {
+    display: none;
+  }
+
+  .draft-tab {
+    flex: 1;
+  }
+
+  /* The bird comes first; on a phone it used to sit below three abilities. */
+  .draft-spread {
+    flex: none;
+  }
+
+  .draft-page-portrait {
+    order: -1;
+  }
+
+  .draft-book-art {
+    height: 260px;
+  }
+
+  .draft-leaf {
+    width: 100%;
+  }
+
+  .draft-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin: 0 -20px;
+    padding: 12px 20px;
+    background: linear-gradient(180deg, transparent, rgba(23, 18, 13, 0.95) 24%);
+  }
+
+  .draft-footer-spacer,
+  .draft-waiting {
+    display: none;
+  }
+
+  .draft-start-at {
+    flex-wrap: wrap;
+  }
+
+  .draft-lockin-btn {
+    flex: 1;
+  }
+}
+
+/* --- Flock intro --- */
+.flock-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60; /* same layer as the combat scene */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.4vh, 24px);
+  padding: 54px 12px 20px;
+  overflow: hidden;
+  background: #17120d;
+  color: var(--gs-parchment);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: intro-out calc(450ms * var(--pace)) ease-in calc((var(--total) - 450ms) * var(--pace)) forwards;
+}
+
+.fi-ground {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 50% 60%;
+  opacity: 0.8;
+  animation: intro-zoom calc(var(--total) * var(--pace)) ease-out both;
+}
+
+.fi-ground::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(23, 18, 13, 0.35) 0%, rgba(23, 18, 13, 0.9) 90%);
+}
+
+.fi-title {
+  position: relative;
+  font: 400 clamp(24px, 6vw, 40px) / 1.1 var(--font-display);
+  text-shadow: 0 3px 12px #000;
+  animation: card-rise calc(500ms * var(--pace)) ease-out backwards;
+}
+
+.fi-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(8px, 1.4vw, 18px);
+  max-width: 1100px;
+}
+
+.fi-card {
+  width: min(clamp(98px, 14vw, 168px), 19vh);
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--gs-page-light);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--gs-page-light);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+  animation: fi-deal calc(480ms * var(--pace)) cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  animation-delay: calc(var(--delay) * var(--pace));
+}
+
+.is-flock .fi-card { --from: 60vh; --spin: 14deg; }
+.is-predators .fi-card { --from: -60vh; --spin: -14deg; width: min(clamp(76px, 12vw, 146px), 16vh); }
+
+.fi-art {
+  position: relative;
+  aspect-ratio: 1 / 1.05;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #4a2620;
+  color: var(--gs-parchment);
+}
+
+.fi-art .monogram {
+  font: 400 40px var(--font-display);
+}
+
+.fi-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.fi-card .cs-plate {
+  flex: 1;
+  padding: 6px 4px;
+}
+
+.fi-name {
+  font: 400 clamp(11px, 1.5vw, 15px) / 1.15 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.fi-detail {
+  margin-top: 2px;
+  font: 500 11px / 1.2 var(--font-ui);
+}
+
+.fi-against {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(520px, 80vw);
+  font: 400 clamp(14px, 3vw, 20px) var(--font-display);
+  letter-spacing: 0.08em;
+  color: #f0a184;
+  text-shadow: 0 2px 8px #000;
+  animation: tag-pop calc(360ms * var(--pace)) ease-out backwards;
+  animation-delay: calc(var(--delay) * var(--pace));
+}
+
+.fi-against::before,
+.fi-against::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+/* Long single-word names (Cleopoultra) have to fit a quarter of a phone. */
+@media (max-width: 560px) {
+  .is-predators .fi-card {
+    width: min(21vw, 16vh);
+  }
+
+  .is-predators.fi-row {
+    gap: 6px;
+  }
+
+  .fi-card .cs-plate {
+    padding: 5px 2px;
+  }
+
+  .fi-name {
+    font-size: 10px;
+  }
+
+  .is-predators .fi-name {
+    font-size: max(8px, 2.3vw);
+  }
+
+  .fi-detail {
+    font-size: 10px;
+  }
+}
+
+/* --- Keyframes --- */
+@keyframes egg-rock {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes egg-shiver {
+  0%, 100% { transform: translateX(-3px) rotate(-3deg); }
+  50% { transform: translateX(3px) rotate(3deg); }
+}
+
+@keyframes egg-crack {
+  from { stroke-dashoffset: 150; }
+}
+
+@keyframes egg-top {
+  to { opacity: 0; transform: translate(45%, -130%) rotate(75deg); }
+}
+
+@keyframes egg-bottom {
+  to { opacity: 0; transform: translateY(110%) rotate(-12deg); }
+}
+
+@keyframes egg-drop {
+  0% { opacity: 0; transform: translateY(-90px) rotate(-30deg); }
+  55% { opacity: 1; transform: translateY(0) scale(1.14, 0.84); }
+  75% { transform: translateY(-9px) rotate(8deg); }
+}
+
+@keyframes egg-hop {
+  35% { transform: translateY(-20px) rotate(-14deg); }
+  70% { transform: translateY(0) scale(1.12, 0.86); }
+}
+
+@keyframes village-drift {
+  from { transform: scale(1) translate(-1.5%, 1%); }
+  to { transform: scale(1.09) translate(1.5%, -2%); }
+}
+
+@keyframes village-mote {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  30%, 65% { opacity: 0.85; }
+  50% { opacity: 0.4; transform: translate(26px, -60px); }
+  95% { transform: translate(-14px, -130px); }
+}
+
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(46px) scale(0.97); }
+}
+
+@keyframes letter-drop {
+  from { opacity: 0; transform: translateY(-46px) rotate(-14deg); }
+}
+
+@keyframes fan-deal {
+  from { opacity: 0; transform: translate(-50%, 90vh) rotate(60deg); }
+}
+
+@keyframes fan-sway {
+  to { transform: translate(var(--x), calc(var(--y) - 7px)) rotate(calc(var(--tilt) + 1.6deg)); }
+}
+
+@keyframes pill-pop {
+  from { transform: scale(0.86); }
+}
+
+@keyframes tag-pop {
+  from { opacity: 0; transform: scale(0.5); }
+}
+
+@keyframes tile-flip {
+  from { opacity: 0; transform: rotateX(-90deg); }
+}
+
+@keyframes nudge {
+  25% { transform: translateX(-7px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes go-glow {
+  0%, 100% { box-shadow: 0 6px 14px rgba(43, 32, 20, 0.32), 0 0 0 0 rgba(217, 163, 78, 0); }
+  50% { box-shadow: 0 6px 14px rgba(43, 32, 20, 0.32), 0 0 24px 5px rgba(217, 163, 78, 0.6); }
+}
+
+@keyframes door-close {
+  from { transform: translateX(var(--away)); }
+}
+
+@keyframes door-open {
+  to { transform: translateX(var(--away)); }
+}
+
+@keyframes chip-flip {
+  from { opacity: 0; transform: rotateX(90deg); }
+}
+
+@keyframes leaf-turn {
+  0% { transform: rotateY(0); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: rotateY(-178deg); }
+}
+
+@keyframes ink-in {
+  from { opacity: 0; }
+}
+
+@keyframes hatch-pop {
+  from { transform: scale(0.8) translateY(24px); }
+}
+
+@keyframes stamp-slam {
+  from { opacity: 0; transform: rotate(6deg) scale(2.6); }
+}
+
+@keyframes thud {
+  30% { transform: translate(-4px, 3px); }
+  65% { transform: translate(3px, -2px); }
+}
+
+@keyframes fi-deal {
+  from { opacity: 0; transform: translateY(var(--from)) rotate(var(--spin)); }
+}
+
+@keyframes intro-zoom {
+  from { transform: scale(1.12); }
+}
+
+@keyframes intro-out {
+  to { opacity: 0; }
+}
+
+/* Everything in place, nothing moving: the player's own Off setting, or the
+   device's reduced-motion one. */
+.opening.is-still *,
+.opening.is-still *::before,
+.opening.is-still *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boot,
+  #boot * {
+    animation: none;
+    transition: none;
+  }
+}
