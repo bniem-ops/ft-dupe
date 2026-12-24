@@ -231,6 +231,35 @@ function subscribe(code, callback) {
   });
 }
 
+// Quick reactions live in their own document next to the game's, on purpose.
+// A save that finds the game's document changed underneath it has to start
+// again, so a flurry of claps in there could hold up or even fail a move.
+// The name still fits the sessions/{code} access rule, so the database needs
+// no setup. Each player only ever writes their own key: their latest one.
+const reactionsDoc = (database, code) => doc(database, 'sessions', `${code}-reactions`);
+
+async function sendReaction(code, playerId, reaction) {
+  const database = getDb();
+  if (!database) throw new Error('Firebase not configured');
+  await setDoc(reactionsDoc(database, code), { [playerId]: reaction }, { merge: true });
+}
+
+// Only passes on what the database has confirmed, so the first call is
+// reliably "what was already there". If it can't be read, the game simply
+// goes on without reactions.
+function subscribeReactions(code, callback) {
+  const database = getDb();
+  if (!database) return () => {};
+  return onSnapshot(
+    reactionsDoc(database, code),
+    { includeMetadataChanges: true },
+    (snap) => {
+      if (!snap.metadata.fromCache) callback(snap.data() ?? {});
+    },
+    () => {},
+  );
+}
+
 function getMySeat(code) {
   return localStorage.getItem(`flockSeat:${code}`);
 }
@@ -255,6 +284,8 @@ export const remoteSession = {
   saveChange,
   setPendingExchange,
   subscribe,
+  sendReaction,
+  subscribeReactions,
   getMySeat,
   setMySeat,
   clearMySeat,

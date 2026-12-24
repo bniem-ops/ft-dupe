@@ -9,6 +9,7 @@ import { PlayerPanel } from './playerPanel.js';
 import { chickenImagePath } from '../chickenArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { EffectsControls } from './effectsControls.js';
+import { turnLabel } from '../turnCue.js';
 
 // Design mockups 7a ("Play") / 7b ("Place focus"): the mobile game
 // screen, replacing the old .gs-mobile-dock's Board/Flock/Log tabs. One
@@ -141,6 +142,7 @@ export function MobilePlay({
   onOpenPlayerSheet,
   onShowHowToPlay,
   actionBarFactory,
+  reactButton,
 }) {
   const [focusLocation, setFocusLocation] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -240,7 +242,10 @@ export function MobilePlay({
   const footer = html`
     <div class="mobile-play-footer">
       <button type="button" class="mobile-play-footer-btn" onClick=${() => setLogOpen(true)}>Log</button>
-      <button type="button" class="mobile-play-end-turn" disabled=${!canAct} onClick=${onEndTurn}>END TURN</button>
+      ${reactButton?.()}
+      <button type="button" class="mobile-play-end-turn" disabled=${!canAct} onClick=${onEndTurn}>
+        ${canAct ? 'END TURN' : turnLabel(state, myPlayerId, playerNames)}
+      </button>
     </div>
   `;
 
