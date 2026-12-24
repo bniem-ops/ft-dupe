@@ -41,6 +41,10 @@ import { MomentScene } from './components/momentScene.js';
 import { FlockIntro } from './components/flockIntro.js';
 import { Loading, Village, BarnDoors, useBarnDoors, useMotion } from './components/opening.js';
 import { EffectsControls } from './components/effectsControls.js';
+import { TurnCue } from './components/turnCue.js';
+import { Ambience } from './components/ambience.js';
+import { useReactions, ReactButton, ReactionRow, ReactionBubbles } from './components/reactions.js';
+import { turnLabel, isMyTurn } from './turnCue.js';
 import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
 import { readStep, findSmallMoves, pendingGains } from './smallMoves.js';
 import { hold, releaseAll } from './shownCounts.js';
@@ -510,6 +514,7 @@ function App() {
     setTimeout(() => boot.remove(), 450);
   }, []);
 
+  const reactions = useReactions(sessionCode, myPlayerId);
   const { shown, doors } = useBarnDoors(screen);
   const { still, factor: motionPace } = useMotion();
   // Only for a device that just came through the draft, not for one
@@ -877,6 +882,17 @@ function App() {
       : html`<${MomentScene} key=${nextScene.key} moment=${nextScene} playerNames=${playerNames} fadesOut=${sceneQueue.length === 1} onDone=${onDone} />`;
   };
 
+  // Reactions stay in reach while a scene plays, which is when people want
+  // them most, and on the final result.
+  const together = gameState.players.length > 1;
+  const reactButton = () => together && html`<${ReactButton} reactions=${reactions} />`;
+  const reactionLayer = (overScene) =>
+    together &&
+    html`
+      ${overScene && html`<${ReactionRow} reactions=${reactions} floating />`}
+      <${ReactionBubbles} bubbles=${reactions.bubbles} state=${gameState} playerNames=${playerNames} low=${overScene} />
+    `;
+
   // The blow that ends the game gets to finish playing first. The result
   // waits behind the ending scene, which fades out onto it.
   if (screen === 'gameOver' && (!nextScene || nextScene.kind === 'ending')) {
@@ -944,12 +960,14 @@ function App() {
             </div>
           </div>
 
-          <div class="dossier-footer">
+          <div class="dossier-footer outcome-footer">
+            ${together && html`<${ReactionRow} reactions=${reactions} />`}
             <div class="dossier-spacer"></div>
             <button type="button" class="dossier-btn-confirm" onClick=${leaveSession}>LEAVE GAME</button>
           </div>
         </div>
       </div>
+      ${reactionLayer(!!nextScene)}
     `;
   }
 
@@ -1087,8 +1105,11 @@ function App() {
                 style=${{ background: playerColor(gameState, id) }}
               >${(playerNames[id] ?? id).slice(0, 2)}</span>`,
           )}
+          ${together &&
+          html`<span class=${`turn-label ${isMyTurn(gameState, myPlayerId) ? 'is-mine' : ''}`}>${turnLabel(gameState, myPlayerId, playerNames)}</span>`}
         </div>
         <div class="gs-spacer"></div>
+        ${reactButton()}
         <${EffectsControls} />
         <button type="button" class="howto-icon-btn" title="How to Play" onClick=${() => setShowHowToPlay(true)}>?</button>
         <button type="button" class="table-view-toggle" onClick=${() => setTableView((v) => !v)}>
@@ -1150,6 +1171,7 @@ function App() {
         onOpenPlayerSheet=${() => setMobilePlayerSheetOpen(true)}
         onShowHowToPlay=${() => setShowHowToPlay(true)}
         actionBarFactory=${actionBar}
+        reactButton=${reactButton}
       />
       ${mobilePlayerSheetOpen &&
       html`<${MobilePlayerSheet}
@@ -1163,6 +1185,9 @@ function App() {
         playerNames=${playerNames}
         onClose=${() => setMobilePlayerSheetOpen(false)}
       />`}
+      <${TurnCue} state=${gameState} myPlayerId=${myPlayerId} ready=${!nextScene && !showFlockIntro && !dayEndPending} />
+      <${Ambience} season=${gameState.season} weather=${activeWeatherName(gameState, myPlayer.id)} hushed=${!!nextScene || showFlockIntro} />
+      ${reactionLayer(!!nextScene && !showFlockIntro)}
     </div>
   `;
 }

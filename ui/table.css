@@ -1,0 +1,301 @@
+/* What makes it feel like people around a table: the "your turn" cue
+   (components/turnCue.js) and quick reactions (components/reactions.js).
+   Colors and fonts come from the --gs-* tokens in styles.css. */
+
+/* --- Whose turn it is --- */
+
+.turn-label {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 4px;
+  padding: 5px 11px;
+  border-radius: 3px;
+  background: rgba(240, 227, 196, 0.09);
+  color: var(--gs-parchment);
+  font: 600 12px var(--font-ui);
+  white-space: nowrap;
+}
+
+.turn-label.is-mine {
+  background: var(--gs-ochre);
+  color: #2b241c;
+  font: 400 12px var(--font-display);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.turn-edge {
+  position: fixed;
+  inset: 0;
+  z-index: 35; /* over the board, under every dossier and sheet */
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px var(--gs-ochre), inset 0 0 26px 4px rgba(232, 160, 74, 0.55);
+  animation: turn-edge-breathe 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes turn-edge-breathe {
+  from { opacity: 1; }
+  to { opacity: 0.5; }
+}
+
+.turn-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse 90% 34% at center, rgba(23, 18, 13, 0.62), rgba(23, 18, 13, 0) 100%);
+  animation: turn-banner-life var(--length) ease-in-out both;
+}
+
+.turn-banner-ribbon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px clamp(38px, 10vw, 90px) 18px;
+  background: linear-gradient(180deg, #dd9a4c, var(--gs-ochre) 60%, #a96c2c);
+  color: #2b1c0d;
+  border: solid #f0d9a8;
+  border-width: 3px 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%, 22px 50%);
+  animation: turn-ribbon-sweep var(--length) both;
+}
+
+.turn-banner-title {
+  font: 400 clamp(32px, 9vw, 58px) / 1 var(--font-display);
+  text-shadow: 0 2px 0 rgba(255, 236, 196, 0.45);
+  white-space: nowrap;
+}
+
+.turn-banner-sub {
+  font: 600 13px var(--font-ui);
+  letter-spacing: 0.04em;
+}
+
+@keyframes turn-banner-life {
+  0%, 100% { opacity: 0; }
+  12%, 82% { opacity: 1; }
+}
+
+@keyframes turn-ribbon-sweep {
+  0% { transform: translateX(-70vw) rotate(-3deg); animation-timing-function: cubic-bezier(0.15, 0.85, 0.3, 1.25); }
+  24% { transform: none; }
+  80% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
+  100% { transform: translateX(70vw) rotate(2deg); }
+}
+
+/* --- Reactions --- */
+
+.react-button {
+  position: relative;
+  flex: none;
+}
+
+.react-toggle {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 3px;
+  background: rgba(240, 227, 196, 0.1);
+  border: 1px solid rgba(240, 227, 196, 0.25);
+  color: var(--gs-parchment);
+  font: 600 12px var(--font-ui);
+  white-space: nowrap;
+}
+
+.react-toggle-word {
+  margin-left: 5px;
+}
+
+.react-toggle:hover:not(:disabled),
+.react-toggle[aria-expanded='true'] {
+  background: rgba(240, 227, 196, 0.2);
+}
+
+.reaction-row {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 6px;
+  background: var(--gs-wood-800);
+  border: 1px solid var(--gs-wood-500);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+.react-button .reaction-row {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 34;
+}
+
+.reaction-choice {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 25px;
+  line-height: 1;
+  transition: transform 120ms ease-out;
+}
+
+.reaction-choice:hover:not(:disabled) {
+  background: rgba(240, 227, 196, 0.16);
+  transform: translateY(-2px) scale(1.12);
+}
+
+.reaction-row.is-floating {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 62; /* over the full-screen scenes */
+  transform: translateX(-50%);
+  background: rgba(23, 18, 13, 0.72);
+}
+
+.reaction-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 63;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reaction-bubble {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 999px;
+  background: var(--gs-page-light);
+  border: 3px solid var(--seat);
+  color: var(--gs-page-ink);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  --x: calc(-50% + var(--lane) * min(24vw, 300px));
+  transform: translateX(var(--x));
+  animation: reaction-rise var(--life) both;
+}
+
+.reaction-bird {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--seat);
+  font: 700 12px var(--font-ui);
+}
+
+.reaction-bird img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.reaction-words {
+  display: flex;
+  flex-direction: column;
+  font: 400 16px / 1.15 var(--font-display);
+  white-space: nowrap;
+}
+
+.reaction-words b {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 12px / 1.2 var(--font-ui);
+}
+
+.reaction-icon {
+  font-size: 34px;
+  line-height: 1;
+  animation: reaction-wiggle 520ms ease-in-out 260ms 3 both;
+}
+
+@keyframes reaction-rise {
+  0% { opacity: 0; transform: translate(var(--x), 60px) scale(0.4); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+  12% { opacity: 1; transform: translate(var(--x), 0) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), -130px) scale(0.96); }
+}
+
+@keyframes reaction-wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-14deg) scale(1.12); }
+  75% { transform: rotate(14deg) scale(1.12); }
+}
+
+.turn-edge.is-still,
+.turn-banner.is-still,
+.turn-banner.is-still *,
+.reaction-layer.is-still * {
+  animation: none;
+}
+
+.outcome-footer {
+  flex-wrap: wrap;
+}
+
+.outcome-footer .reaction-row {
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* A small laptop: the top bar needs to give up some room for all this. */
+@media (min-width: 901px) and (max-width: 1240px) {
+  .gs-topbar {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .gs-season-label,
+  .gs-topbar .gs-divider,
+  .gs-topbar .react-toggle-word {
+    display: none;
+  }
+  .gs-title {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* In the footer, beside Log and End Turn. */
+  .mobile-play-footer .react-toggle {
+    height: auto;
+    padding: 13px 12px;
+    font-size: 11.5px;
+  }
+  .mobile-play-footer .react-button {
+    position: static;
+  }
+  .mobile-play-footer {
+    position: relative;
+  }
+  .mobile-play-footer .reaction-row {
+    top: auto;
+    bottom: calc(100% + 8px);
+    right: 0;
+    left: 0;
+    justify-content: space-between;
+  }
+  /* Over the map, clear of the buttons someone may be reaching for. */
+  .reaction-layer:not(.is-low) .reaction-bubble {
+    bottom: calc(100% - 330px);
+  }
+}

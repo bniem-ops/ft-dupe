@@ -11,10 +11,11 @@ export const PACES = ['normal', 'fast', 'off'];
 const PACE_FACTOR = { normal: 1, fast: 0.5, off: 0 };
 
 function load() {
-  const saved = { sound: true, pace: 'normal' };
+  const saved = { sound: true, ambience: true, pace: 'normal' };
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
     if (typeof raw.sound === 'boolean') saved.sound = raw.sound;
+    if (typeof raw.ambience === 'boolean') saved.ambience = raw.ambience;
     if (PACES.includes(raw.pace)) saved.pace = raw.pace;
   } catch {
     // Unreadable or blocked storage: the defaults are fine.
@@ -57,6 +58,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', unlock);
 }
 
+// For sound that keeps going (ambience.js). Null until it's allowed to play.
+export function audioContext() {
+  return ctx?.state === 'running' ? ctx : null;
+}
+
 function envelope(ac, out, t, peak, length, attack = 0.005) {
   const gain = ac.createGain();
   gain.gain.setValueAtTime(0.0001, t);
@@ -66,7 +72,7 @@ function envelope(ac, out, t, peak, length, attack = 0.005) {
   return gain;
 }
 
-function tone(ac, out, { t, from, to = from, length, peak = 0.3, type = 'sine', attack }) {
+export function tone(ac, out, { t, from, to = from, length, peak = 0.3, type = 'sine', attack }) {
   const osc = ac.createOscillator();
   osc.type = type;
   osc.frequency.setValueAtTime(from, t);
@@ -76,7 +82,7 @@ function tone(ac, out, { t, from, to = from, length, peak = 0.3, type = 'sine', 
   osc.stop(t + length);
 }
 
-function noise(ac, out, { t, length, from, to = from, q = 1, peak = 0.3, type = 'bandpass', attack }) {
+export function noise(ac, out, { t, length, from, to = from, q = 1, peak = 0.3, type = 'bandpass', attack }) {
   const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * length), ac.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -121,6 +127,25 @@ export const SOUNDS = {
   claw(ac, out, t) {
     for (let i = 0; i < 3; i++) noise(ac, out, { t: t + i * 0.05, length: 0.1, from: 4200, to: 1500, q: 2, peak: 0.45 });
     tone(ac, out, { t, from: 150, to: 55, length: 0.25, peak: 0.6 });
+  },
+  // --- At the table: turn cue and reactions ---
+  yourTurn(ac, out, t) {
+    // Two raps on the table, then a small rising bell.
+    [0, 0.13].forEach((d) => {
+      tone(ac, out, { t: t + d, from: 210, to: 120, length: 0.09, peak: 0.5 });
+      noise(ac, out, { t: t + d, length: 0.04, from: 1100, q: 2, peak: 0.5 });
+    });
+    [659, 988].forEach((f, i) => tone(ac, out, { t: t + 0.32 + i * 0.13, from: f, length: i ? 0.9 : 0.35, peak: 0.2, type: 'triangle' }));
+  },
+  clap(ac, out, t) {
+    for (let i = 0; i < 9; i++) noise(ac, out, { t: t + i * 0.085 + Math.random() * 0.04, length: 0.045, from: 1200 + Math.random() * 900, q: 1.2, peak: 0.45 });
+  },
+  gasp(ac, out, t) {
+    noise(ac, out, { t, length: 0.32, from: 900, to: 3200, q: 2.5, peak: 0.6, attack: 0.2 });
+    tone(ac, out, { t: t + 0.05, from: 380, to: 760, length: 0.25, peak: 0.08, attack: 0.1 });
+  },
+  tick(ac, out, t) {
+    [0, 0.32, 0.64, 0.96].forEach((d, i) => noise(ac, out, { t: t + d, length: 0.035, from: i % 2 ? 1500 : 2200, q: 9, peak: 1.2 }));
   },
   // --- Opening screens ---
   pop(ac, out, t) {
