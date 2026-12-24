@@ -8,11 +8,10 @@
 // (any device with the code can write) per the resolved trust-model
 // question — no security rules beyond that.
 //
-// One exception to "no transactions, last-write-wins": claiming a lobby
-// seat. Two devices computing "the next open seat" independently and both
-// writing could silently drop one of them from the game entirely — a much
-// worse failure than the general last-write-wins tradeoff accepted
-// elsewhere, so that one write goes through a Firestore transaction.
+// Two kinds of write go through a Firestore transaction, because two
+// devices doing them at once would otherwise silently erase one: claiming a
+// lobby seat (joinAndClaimSeat) and changing the game itself (saveChange).
+// Everything else only ever touches a field that one person owns.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js';
 import {
   initializeFirestore, doc, setDoc, updateDoc, getDoc, onSnapshot, runTransaction,
@@ -76,7 +75,7 @@ async function createSession(hostConfig) {
     startingLocations: {}, // { [playerId]: Location } — set alongside chosenChicken, for chickens with mayChooseStartingLocation (Traveler, Free Range)
     state: null, // synced GameState — set once every seat has chosenChicken
     dayEndPending: false,
-    dayEndReveal: null, // day-end overlay's reveal-step ledger — see pushState below
+    dayEndReveal: null, // day-end overlay's reveal-step ledger — see viewFromDoc below
     pendingExchanges: {}, // { [playerId]: amount } — see setPendingExchange below
   });
   return code;
@@ -144,8 +143,7 @@ async function lockInChicken(code, playerId, chickenName, startingLocation = 'Co
 
 // Host-only, called live as they adjust flock size/Eggspansion/difficulty in
 // the lobby (phase 5b) — hostConfig is no longer write-once at creation.
-// Last-write-wins like everything else here; only the host ever writes it,
-// so there's nothing to race against.
+// Only the host ever writes it, so there's nothing to race against.
 async function updateHostConfig(code, hostConfig) {
   const database = getDb();
   if (!database) throw new Error('Firebase not configured');
@@ -160,25 +158,55 @@ async function setReady(code, playerId, ready) {
   await updateDoc(doc(database, 'sessions', code), { [`seats.${playerId}.ready`]: ready });
 }
 
+// The parts of a session document that change during play.
+//
 // dayEndPending rides alongside `state` rather than being derived from it —
 // it's transient UI-flow state (has this device finished the day's last
 // player's turn and is now waiting on the Egg Exchange/Grub-discard
 // prompt?), not something recoverable from GameState alone (currentPlayerIndex
 // stays "last player" for that player's whole turn, not just its end).
+// `dayEndReveal` (design_handoff_day_end/README.md), the day-end overlay's
+// second step's ledger data, is the same kind of thing.
 //
-// `dayEndReveal` (design_handoff_day_end/README.md) is the day-end
-// overlay's second step's ledger data — same shape of transient flow
-// state as dayEndPending, so it rides along the same way. `undefined`
-// (the default — every existing call site that doesn't pass a 4th arg)
-// leaves whatever's already in Firestore alone, same as
-// ignoreUndefinedProperties already does for any other field; pass `null`
-// explicitly to clear it, or the reveal object to set it.
-async function pushState(code, gameState, dayEndPending, dayEndReveal) {
+// `rev` counts saves. Games started before it existed count as 0.
+export function viewFromDoc(data) {
+  return {
+    rev: data.rev ?? 0,
+    state: data.state ? fromSyncedDoc(data.state) : null,
+    dayEndPending: !!data.dayEndPending,
+    dayEndReveal: data.dayEndReveal ?? null,
+    pendingExchanges: data.pendingExchanges ?? {},
+  };
+}
+
+// The only way the game itself gets written. Runs `change` on the game as
+// saved right now, not as this device last saw it, and stores the result.
+// If another device saves in between, Firestore throws the attempt away and
+// runs `change` again on the newer game, so neither one is lost.
+// `change(view)` returns the fields to change, or null to leave it alone.
+//
+// recentSaves is for bad connections: when a save lands but the reply
+// doesn't, the SDK tries again, and without this the action would count
+// twice.
+async function saveChange(code, saveId, change) {
   const database = getDb();
   if (!database) throw new Error('Firebase not configured');
-  const payload = { state: toSyncedState(gameState), dayEndPending };
-  if (dayEndReveal !== undefined) payload.dayEndReveal = dayEndReveal;
-  await setDoc(doc(database, 'sessions', code), payload, { merge: true });
+  const ref = doc(database, 'sessions', code);
+  return runTransaction(database, async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists()) throw new Error(`No session found for code ${code}`);
+    const data = snap.data();
+    const view = viewFromDoc(data);
+    const recentSaves = data.recentSaves ?? [];
+    if (recentSaves.includes(saveId)) return view;
+    const changes = change(view);
+    if (!changes) return view;
+    const rev = view.rev + 1;
+    const payload = { ...changes, rev, recentSaves: [...recentSaves, saveId].slice(-20) };
+    if (changes.state) payload.state = toSyncedState(changes.state);
+    transaction.update(ref, payload);
+    return { ...view, ...changes, rev };
+  });
 }
 
 // playtest-feedback.md 2026-09-14 "Egg Exchange": the day-end Egg Exchange
@@ -193,16 +221,6 @@ async function setPendingExchange(code, playerId, amount) {
   const database = getDb();
   if (!database) throw new Error('Firebase not configured');
   await updateDoc(doc(database, 'sessions', code), { [`pendingExchanges.${playerId}`]: amount });
-}
-
-// Called once the day actually advances (never on cancel — a cancelled
-// day-end returns to the board with whatever amounts were already entered
-// still in place, ready to resubmit) so next time this comes up it starts
-// from a clean slate instead of carrying stale amounts from today.
-async function clearPendingExchanges(code) {
-  const database = getDb();
-  if (!database) throw new Error('Firebase not configured');
-  await setDoc(doc(database, 'sessions', code), { pendingExchanges: {} }, { merge: true });
 }
 
 function subscribe(code, callback) {
@@ -234,9 +252,8 @@ export const remoteSession = {
   setReady,
   startDraft,
   lockInChicken,
-  pushState,
+  saveChange,
   setPendingExchange,
-  clearPendingExchanges,
   subscribe,
   getMySeat,
   setMySeat,

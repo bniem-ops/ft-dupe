@@ -301,8 +301,10 @@ own rather than only valuable once everything else is done.
    has, and a remote-mode client also pushes the resulting `GameState` to
    `sessions/{code}` after computing it; every device (including the
    writer) re-renders from whatever `onSnapshot` delivers next, rather
-   than trusting its own optimistic compute. Last-write-wins, no
-   transactions/revision counters.
+   than trusting its own optimistic compute. Originally last-write-wins;
+   since 2026-12-24 each change is re-run on the latest saved game inside a
+   Firestore transaction (`ui/src/saveQueue.js`,
+   `remoteSession.saveChange`), so two people acting at once both count.
    New `ui/src/remoteSession.js` replaces the orphaned root `session.js`
    (deleted — its schema was the old companion app's pre-game picker,
    unrelated to `GameState`). `toSyncedState`/`fromSyncedDoc` are the
