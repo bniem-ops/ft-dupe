@@ -16,6 +16,8 @@ import { monogram } from '../cardVisuals.js';
 import { playerColor } from './board.js';
 import { chickenImagePath } from '../chickenArt.js';
 import { TargetChipRow, AmountPicker } from './actionBar.js';
+import { Egg } from './opening.js';
+import { useShownPlayer } from '../shownCounts.js';
 
 // A card's identity in hand — same "card anatomy" language as the board's
 // full card plates (board.js), just collapsed to a monogram chip since a
@@ -26,9 +28,9 @@ function CardChip({ kind, name }) {
 
 const ALL_LOCATIONS = ['Coop', ...OUTSIDE_LOCATIONS];
 
-export function Hearts({ health, maxHealth, onArt = false }) {
+export function Hearts({ health, maxHealth, onArt = false, spot }) {
   return html`
-    <div class=${`hearts ${onArt ? 'on-art' : ''}`}>
+    <div class=${`hearts ${onArt ? 'on-art' : ''}`} data-spot=${spot}>
       ${Array.from({ length: maxHealth }, (_, i) => html`<span key=${i} class=${i < health ? 'heart full' : 'heart empty'}>❤</span>`)}
     </div>
   `;
@@ -382,14 +384,28 @@ function AdHocExchangeControls({ maxEggs, onUse }) {
 // player's current position, not a fill-up-to-here progress bar. Stage 3
 // chickens have no further mealsToNext, so there's no fixed track length —
 // falls back to a plain chip in that case.
-function MealCounterStrip({ mealCounter, mealsToNext }) {
+function MealCounterStrip({ mealCounter, mealsToNext, spot }) {
   if (!mealsToNext) {
-    return html`<div class="chip-stat">Meals ${mealCounter}</div>`;
+    return html`<div class="chip-stat" data-spot=${spot}>Meals ${mealCounter}</div>`;
   }
   return html`
-    <div class="meal-counter-strip" style=${{ gridTemplateColumns: `repeat(${mealsToNext}, 1fr)` }}>
+    <div class="meal-counter-strip" data-spot=${spot} style=${{ gridTemplateColumns: `repeat(${mealsToNext}, 1fr)` }}>
       ${Array.from({ length: mealsToNext }, (_, i) => html`<span key=${i} class=${i + 1 === mealCounter ? 'filled' : ''}>${i + 1}</span>`)}
     </div>
+  `;
+}
+
+// What a player has, as things rather than a number: eggs in a nest, grain in
+// a bowl. Past a handful the pile stops growing and the number takes over.
+const STORE_SHOWS = 5;
+function Store({ kind, count }) {
+  return html`
+    <span class=${`rail-store is-${kind}`} aria-hidden="true">
+      ${Array.from({ length: Math.min(count, STORE_SHOWS) }, (_, i) =>
+        kind === 'eggs' ? html`<${Egg} key=${i} />` : html`<span key=${i} class="grain"></span>`,
+      )}
+      <span class="rail-store-front"></span>
+    </span>
   `;
 }
 
@@ -438,6 +454,7 @@ export function PlayerPanel({
   // standing "discard" button next to every card.
   const overBonusCardHandLimit = !player.permanentNoBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
 
+  const shown = useShownPlayer(player);
   const [dockTab, setDockTab] = useState('traits');
   // Desktop side-panel only (slideOverNotebook=true) — mobile's bottom-sheet
   // "My board" tab keeps the notebook inline, unaffected by this.
@@ -714,7 +731,7 @@ export function PlayerPanel({
       const card = loadBonusCards()[id];
       const effect = card?.shorthand ? BONUS_CARD_EFFECTS[card.shorthand] : undefined;
       handTiles.push(html`
-        <button key=${key} type="button" class=${`rail-hand-tile kind-bonus ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
+        <button key=${key} type="button" data-spot=${`card:${player.id}:${i}`} class=${`rail-hand-tile kind-bonus ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
           <span class="rail-hand-kicker">BONUS</span>
           <span class="rail-hand-name">${card?.shorthand ?? 'Bonus'}</span>
         </button>
@@ -920,17 +937,19 @@ export function PlayerPanel({
           <div class="rail-hero-scrim">
             <div class="rail-hero-name">${label}${!player.alive ? ' (dead)' : ''}</div>
             <div class="rail-hero-breed">${chicken.name} — ${chicken.breed} · ${stageData?.label ?? ''}</div>
-            <${Hearts} health=${player.health} maxHealth=${player.maxHealth} onArt=${true} />
+            <${Hearts} health=${shown.health} maxHealth=${player.maxHealth} onArt=${true} spot=${`hearts:${player.id}`} />
           </div>
         </div>
 
         <div class="rail-resources">
-          <div class="rail-resource-tile rail-resource-food">
-            <span class="rail-resource-value">${player.food}</span>
+          <div class="rail-resource-tile rail-resource-food" data-spot=${`food:${player.id}`}>
+            <${Store} kind="food" count=${shown.food} />
+            <span class="rail-resource-value">${shown.food}</span>
             <span class="rail-resource-label">FOOD</span>
           </div>
-          <div class="rail-resource-tile rail-resource-egg">
-            <span class="rail-resource-value">${player.eggs}</span>
+          <div class="rail-resource-tile rail-resource-egg" data-spot=${`eggs:${player.id}`}>
+            <${Store} kind="eggs" count=${shown.eggs} />
+            <span class="rail-resource-value">${shown.eggs}</span>
             <span class="rail-resource-label">EGGS</span>
           </div>
           <button
@@ -946,11 +965,11 @@ export function PlayerPanel({
 
         <div class="rail-scroll-body">
           ${pendingBlock}
-          <${MealCounterStrip} mealCounter=${player.mealCounter} mealsToNext=${stageData?.mealsToNext} />
+          <${MealCounterStrip} mealCounter=${player.mealCounter} mealsToNext=${stageData?.mealsToNext} spot=${`meals:${player.id}`} />
 
           ${actionsSlot}
 
-          <div class="rail-section-head">
+          <div class="rail-section-head" data-spot=${`hand:${player.id}`}>
             <span class="rail-section-label">In Hand</span>
             <span class="rail-section-rule"></span>
             ${handTiles.length > 0 && html`<span class="rail-section-note">free to play</span>`}
@@ -1052,6 +1071,16 @@ export function PlayerPanel({
   `;
 }
 
+function AvatarStats({ player }) {
+  const shown = useShownPlayer(player);
+  return html`
+    <span class="avatar-chip-hp" data-spot=${`hearts:${player.id}`}>♥${shown.health}</span>
+    <span class="avatar-chip-stat">
+      <span data-spot=${`food:${player.id}`}>${shown.food}</span>·<span data-spot=${`eggs:${player.id}`}>${shown.eggs}</span>
+    </span>
+  `;
+}
+
 // Presence-driven opponent rail (mockup turn 4b) — a 56px strip of compact
 // circles instead of always-visible full cards; hovering/clicking one
 // expands it into the same content the old always-visible rail card showed
@@ -1076,8 +1105,7 @@ export function AvatarStrip({ opponents, currentPlayerId, state, dispatch, pendi
             onClick=${() => setExpandedId((cur) => (cur === p.id ? null : p.id))}
           >
             <span class="avatar-chip-circle">${label.slice(0, 2)}</span>
-            <span class="avatar-chip-hp">♥${p.health}</span>
-            <span class="avatar-chip-stat">${p.food}·${p.eggs}</span>
+            <${AvatarStats} player=${p} />
           </button>
         `;
       })}

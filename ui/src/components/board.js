@@ -188,7 +188,7 @@ function PlayerTokens({ state, location, playerNames }) {
         const name = playerNames?.[p.id] ?? p.id;
         const art = chickenImagePath(p.chickenName, p.stage);
         return html`
-          <span class="peg" key=${p.id} title=${name}>
+          <span class="peg" key=${p.id} title=${name} data-spot=${`chicken:${p.id}`}>
             <span class="peg-portrait">
               <span class="monogram">${name.slice(0, 2)}</span>
               ${art && html`<img class="peg-portrait-img" src=${art} alt=${name} onError=${(e) => { e.currentTarget.style.display = 'none'; }} />`}
@@ -283,6 +283,7 @@ function LocationOval({ name, anchor, state, dispatch, pendingPick, setPendingPi
     <div
       class=${`loc-oval ${isHere ? 'is-here' : ''} ${pickingMove ? 'is-target' : ''}`}
       style=${{ ...anchorStyle(anchor), width: `${anchor.w}%`, height: `${anchor.h}%` }}
+      data-spot=${`place:${name}`}
       onClick=${pickingMove ? move : undefined}
     >
       <${PlayerTokens} state=${state} location=${name} playerNames=${playerNames} />
@@ -344,7 +345,7 @@ function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendi
   }
 
   return html`
-    <div class="board-slot predator-slot" style=${{ ...anchorStyle(anchor), width: `${anchor.w}cqw` }}>
+    <div class="board-slot predator-slot" data-spot=${`foe:${predator.name}`} style=${{ ...anchorStyle(anchor), width: `${anchor.w}cqw` }}>
       <${PredatorCard} predator=${predator} clickable=${predator.revealed && !predator.defeated} onSelect=${selectPredator} />
       ${predator.revealed && html`<${PredatorRules} predator=${predator} side=${anchor.x < 50 ? 'right' : 'left'} />`}
     </div>
@@ -442,13 +443,20 @@ function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendin
   `;
 }
 
+// Where tableMoves.js walks a token from place to place. Always empty as far
+// as this component knows; it belongs to the board so that a token on the
+// move keeps the board's own sizing and edges.
+export function WalkingGround() {
+  return html`<div class="walking-ground" data-walking-ground aria-hidden="true"></div>`;
+}
+
 export function Board({ state, dispatch, pendingPick, setPendingPick, playerNames, hereLocation, onInspectTarget }) {
   const weatherCard = activeWeatherCard(state);
   const locations = ['Coop', ...OUTSIDE_LOCATIONS];
   const grubDiscardCount = state.grubDecks.inside.discard.length + state.grubDecks.outside.discard.length;
 
   return html`
-    <div class="board board-photo">
+    <div class="board board-photo" data-spot="board">
       <img class="board-img" src=${boardImageForDifficulty(state.config.difficulty)} alt="Flock Together board" />
       <div class="board-scrim"></div>
 
@@ -490,25 +498,25 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
           />`,
       )}
 
-      <div class="board-slot" style=${slotStyle('bonusDeck')}>
+      <div class="board-slot" data-spot="bonusDeck" style=${slotStyle('bonusDeck')}>
         <div class="card-plate kind-bonus">
           <div class="card-plate-header"><span>BONUS</span></div>
           <div class="card-plate-art"><span class="monogram">${state.bonusDeck.drawPile.length}</span></div>
           <div class="card-plate-body"><div class="ref-text">face down</div></div>
         </div>
       </div>
-      <div class="board-slot" style=${slotStyle('bonusDiscard')} title="Bonus discard pile">
+      <div class="board-slot" data-spot="bonusDiscard" style=${slotStyle('bonusDiscard')} title="Bonus discard pile">
         <div class="card-plate kind-empty">
           <span class="card-plate-count">${state.bonusDeck.discard.length}</span>
         </div>
       </div>
-      <div class="board-slot" style=${slotStyle('grubDiscard')} title="Grub discard pile">
+      <div class="board-slot" data-spot="grubDiscard" style=${slotStyle('grubDiscard')} title="Grub discard pile">
         <div class="card-plate kind-empty kind-grub-empty">
           <span class="card-plate-count">${grubDiscardCount}</span>
         </div>
       </div>
 
-      <div class="board-slot" style=${slotStyle('grubsInside')}>
+      <div class="board-slot" data-spot="grub:inside" style=${slotStyle('grubsInside')}>
         <${GrubDeckBadge}
           side="inside"
           deckSide=${state.grubDecks.inside}
@@ -519,7 +527,7 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
           onInspectTarget=${onInspectTarget}
         />
       </div>
-      <div class="board-slot" style=${slotStyle('grubsOutside')}>
+      <div class="board-slot" data-spot="grub:outside" style=${slotStyle('grubsOutside')}>
         <${GrubDeckBadge}
           side="outside"
           deckSide=${state.grubDecks.outside}
@@ -548,6 +556,7 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
           </div>
         </div>
       </div>
+      <${WalkingGround} />
     </div>
   `;
 }

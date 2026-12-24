@@ -150,7 +150,7 @@ export function assertSameChoice(seen, now, action) {
 }
 
 // JSON with sorted keys: Firestore hands maps back in its own key order.
-function canonical(value) {
+export function canonical(value) {
   return JSON.stringify(value, (_, v) =>
     v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
   );

@@ -31,7 +31,7 @@ function Die({ value, landed, triggered }) {
 
 // Flicks through faces, slowing down, and only settles on the real result
 // when the die lands.
-function RollingDie({ roll, triggered, landed, factor }) {
+export function RollingDie({ roll, triggered, landed, factor }) {
   const [face, setFace] = useState(() => (reducedMotion() ? roll : 1 + Math.floor(Math.random() * 6)));
   useEffect(() => {
     if (landed || reducedMotion()) return undefined;

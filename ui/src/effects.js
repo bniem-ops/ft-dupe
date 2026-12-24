@@ -153,6 +153,31 @@ export const SOUNDS = {
     tone(ac, out, { t, from: 210, to: 330, length: 0.4, peak: 0.05, type: 'sawtooth', attack: 0.1 });
     noise(ac, out, { t: t + 0.05, length: 0.5, from: 480, to: 240, q: 2, peak: 0.45, attack: 0.15 });
   },
+  // --- Small actions --- (short and quiet: these play all game long)
+  step(ac, out, t) {
+    noise(ac, out, { t, length: 0.04, from: 700 + Math.random() * 300, q: 1.5, peak: 0.32 });
+    tone(ac, out, { t, from: 170, to: 110, length: 0.05, peak: 0.12 });
+  },
+  egg(ac, out, t) {
+    // A hollow knock, then the straw settling.
+    tone(ac, out, { t, from: 620 + Math.random() * 120, to: 330, length: 0.09, peak: 0.26 });
+    noise(ac, out, { t: t + 0.03, length: 0.12, from: 3800, to: 2400, q: 0.8, peak: 0.1 });
+  },
+  grain(ac, out, t) {
+    [0, 0.025, 0.06].forEach((d) => noise(ac, out, { t: t + d, length: 0.02, from: 3000 + Math.random() * 1800, q: 5, peak: 0.95 }));
+  },
+  peck(ac, out, t) {
+    noise(ac, out, { t, length: 0.025, from: 1900 + Math.random() * 500, q: 4, peak: 0.6 });
+    tone(ac, out, { t, from: 420, to: 260, length: 0.04, peak: 0.12 });
+  },
+  mend(ac, out, t) {
+    tone(ac, out, { t, from: 587, length: 0.16, peak: 0.12 });
+    tone(ac, out, { t: t + 0.08, from: 784, length: 0.24, peak: 0.12 });
+  },
+  ouch(ac, out, t) {
+    tone(ac, out, { t, from: 230, to: 90, length: 0.14, peak: 0.32 });
+    noise(ac, out, { t, length: 0.06, from: 1200, q: 1, peak: 0.25 });
+  },
   // --- Big moments ---
   levelUp(ac, out, t) {
     [392, 494, 587, 784, 988].forEach((f, i) => tone(ac, out, { t: t + i * 0.075, from: f, length: i === 4 ? 0.8 : 0.2, peak: 0.2, type: 'triangle' }));
