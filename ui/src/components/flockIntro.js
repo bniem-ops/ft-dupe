@@ -11,7 +11,7 @@ import { useMotion } from './opening.js';
 const DEAL_GAP_MS = 170;
 const HOLD_MS = 2600;
 
-function IntroCard({ art, name, detail, color, delay, hidden }) {
+export function IntroCard({ art, name, detail, color, delay, hidden }) {
   return html`
     <div class="fi-card" style=${{ '--delay': `${delay}ms` }}>
       <div class="fi-art">

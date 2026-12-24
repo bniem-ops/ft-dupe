@@ -5306,6 +5306,7 @@ input.entry-code-box:focus {
   border: 2px solid var(--gs-notebook-border);
   background: var(--gs-page-light);
   cursor: default;
+  opacity: 1; /* a disabled button, but only because there's nothing left to tap */
   animation: wreveal 0.42s ease-out;
 }
 

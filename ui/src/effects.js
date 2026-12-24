@@ -1,4 +1,4 @@
-// Sound and pacing preferences for the combat scene and the opening screens,
+// Sound and pacing preferences for the full-screen scenes and the opening screens,
 // plus the sounds themselves. Per device (localStorage), never synced: one player muting
 // their phone shouldn't mute the table.
 //
@@ -152,6 +152,49 @@ export const SOUNDS = {
   doorOpen(ac, out, t) {
     tone(ac, out, { t, from: 210, to: 330, length: 0.4, peak: 0.05, type: 'sawtooth', attack: 0.1 });
     noise(ac, out, { t: t + 0.05, length: 0.5, from: 480, to: 240, q: 2, peak: 0.45, attack: 0.15 });
+  },
+  // --- Big moments ---
+  levelUp(ac, out, t) {
+    [392, 494, 587, 784, 988].forEach((f, i) => tone(ac, out, { t: t + i * 0.075, from: f, length: i === 4 ? 0.8 : 0.2, peak: 0.2, type: 'triangle' }));
+    noise(ac, out, { t, length: 0.7, from: 3000, to: 7500, q: 2, peak: 0.14, attack: 0.2 });
+  },
+  chime(ac, out, t) {
+    [1047, 1319, 1568, 2093].forEach((f, i) => tone(ac, out, { t: t + i * 0.07, from: f, length: 0.55, peak: 0.1 }));
+  },
+  drum(ac, out, t) {
+    tone(ac, out, { t, from: 95, to: 38, length: 0.4, peak: 0.75 });
+    noise(ac, out, { t, length: 0.06, from: 320, q: 1, peak: 0.4 });
+  },
+  bossRoar(ac, out, t) {
+    tone(ac, out, { t, from: 130, to: 41, length: 1.3, peak: 0.3, type: 'sawtooth', attack: 0.03 });
+    tone(ac, out, { t, from: 138, to: 44, length: 1.3, peak: 0.25, type: 'sawtooth', attack: 0.03 });
+    noise(ac, out, { t, length: 1.1, from: 900, to: 180, q: 0.8, peak: 0.7, attack: 0.03 });
+  },
+  rain(ac, out, t) {
+    noise(ac, out, { t, length: 2.6, from: 5200, to: 3800, q: 0.4, peak: 0.16, attack: 0.5 });
+    for (let i = 0; i < 14; i++) noise(ac, out, { t: t + 0.2 + Math.random() * 2, length: 0.03, from: 1800 + Math.random() * 1500, q: 6, peak: 0.4 });
+  },
+  thunder(ac, out, t) {
+    noise(ac, out, { t, length: 0.14, from: 3500, to: 900, q: 0.6, peak: 0.6 });
+    noise(ac, out, { t: t + 0.08, length: 2.2, from: 260, to: 60, q: 0.7, peak: 1, attack: 0.05 });
+    tone(ac, out, { t: t + 0.08, from: 70, to: 32, length: 1.6, peak: 0.4 });
+  },
+  wind(ac, out, t) {
+    noise(ac, out, { t, length: 1.4, from: 350, to: 1100, q: 3, peak: 0.6, attack: 0.6 });
+    noise(ac, out, { t: t + 0.9, length: 1.5, from: 1000, to: 300, q: 3, peak: 0.5, attack: 0.4 });
+  },
+  night(ac, out, t) {
+    // Crickets.
+    for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) tone(ac, out, { t: t + c * 0.5 + i * 0.06, from: 4300, length: 0.045, peak: 0.07 });
+    tone(ac, out, { t, from: 330, to: 262, length: 1.4, peak: 0.12, attack: 0.3 });
+  },
+  fanfare(ac, out, t) {
+    [[392, 0], [392, 0.16], [392, 0.32], [523, 0.48], [494, 0.86], [523, 1.02], [659, 1.18], [784, 1.36]].forEach(([f, d]) => {
+      const length = d === 1.36 ? 1.5 : d === 0.48 ? 0.42 : 0.2;
+      tone(ac, out, { t: t + d, from: f, length, peak: 0.2, type: 'triangle' });
+      tone(ac, out, { t: t + d, from: f / 2, length, peak: 0.12, type: 'triangle' });
+    });
+    [523, 659].forEach((f) => tone(ac, out, { t: t + 1.36, from: f, length: 1.5, peak: 0.12, type: 'triangle' }));
   },
   heal(ac, out, t) {
     [523, 659, 784].forEach((f, i) => tone(ac, out, { t: t + i * 0.09, from: f, length: 0.25, peak: 0.2 }));

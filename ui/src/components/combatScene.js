@@ -9,17 +9,11 @@ import { chickenImagePath } from '../chickenArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { grubImagePath } from '../grubArt.js';
 import { monogram } from '../cardVisuals.js';
+import { preload } from '../preload.js';
 
 const MAX_HEARTS = 8; // past this a row of hearts stops being countable
 const ART_WAIT_MS = 900;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function preload(src) {
-  if (!src) return Promise.resolve();
-  const img = new Image();
-  img.src = src;
-  return img.decode().catch(() => {});
-}
 
 // Which of the nine grid cells hold a pip. The game's own dice print a
 // chicken in place of the 6.
