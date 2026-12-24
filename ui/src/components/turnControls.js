@@ -291,6 +291,7 @@ export function TurnControls({
   dayEndReveal,
   onDismissReveal,
   onWeatherFlip,
+  onEndGame,
 }) {
   const [discardSide, setDiscardSide] = useState('inside');
   const [flipped, setFlipped] = useState(false);
@@ -307,6 +308,9 @@ export function TurnControls({
   // nicety, not a security boundary).
   const lastPlayerId = state.turnOrder[state.currentPlayerIndex];
   const canAct = myPlayerId == null || myPlayerId === lastPlayerId;
+  // Everyone else gets End game where the decider has Back to board: this
+  // panel covers the rest of the screen, so a decider who has gone home
+  // would otherwise strand them here.
   const lastPlayerName = playerNames?.[lastPlayerId] ?? lastPlayerId;
 
   // The discard is mandatory, not a free pick of an already-empty pile — if
@@ -475,7 +479,9 @@ export function TurnControls({
               </div>
 
               <div class="dossier-footer dayend-setup-footer">
-                <button type="button" class="dossier-btn-secondary" disabled=${!canAct} onClick=${onCancel}>Back to board</button>
+                ${canAct
+                  ? html`<button type="button" class="dossier-btn-secondary" onClick=${onCancel}>Back to board</button>`
+                  : html`<button type="button" class="dossier-btn-secondary" onClick=${onEndGame}>End game</button>`}
                 <span class="dossier-footer-note">${waitNote}</span>
                 <button type="button" class="dossier-btn-confirm" disabled=${!canAct} onClick=${submit}>Confirm and advance</button>
               </div>

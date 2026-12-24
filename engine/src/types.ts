@@ -327,6 +327,7 @@ export interface GameState {
   weather: WeatherState;
   gameOver: boolean; // see engine/src/gameStatus.ts for real evaluation (phase 9)
   won: boolean; // only meaningful once gameOver is true
+  endedEarlyBy?: string; // set when a player called the game off instead of finishing it
   // ProductionRollLogEntry entries are appended directly by turn.ts/actions.ts
   // (never dispatched, so reducer.ts's switch never needs a case for them) —
   // every stage 2/3 player's production roll, visible in the UI's toast/log

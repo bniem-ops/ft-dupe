@@ -35,6 +35,7 @@ import { ForesightPicker } from './components/foresightPicker.js';
 import { MobilePlay } from './components/mobilePlay.js';
 import { MobilePlayerSheet } from './components/mobilePlayerSheet.js';
 import { TableMoves } from './components/tableMoves.js';
+import { EndGameDialog } from './components/endGame.js';
 import { HowToPlay } from './components/howToPlay.js';
 import { CombatScene } from './components/combatScene.js';
 import { MomentScene } from './components/momentScene.js';
@@ -62,6 +63,7 @@ const SESSION_STORAGE_KEY = 'flockSessionCode';
 // How long a refresh waits to hear about its saved game before offering the
 // entry screen instead. If the answer turns up later it still takes over.
 const RECONNECT_WAIT_MS = 10000;
+const END_GAME_TIMEOUT_MS = 20000;
 
 // A refresh (or a reopened tab) shouldn't lose your place in a session —
 // the actual GameState already lives in Firestore, so all that's missing
@@ -296,6 +298,7 @@ function App() {
   // The How to Play reference — purely local presentation state, every
   // device opens its own copy, nothing to sync.
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [showEndGame, setShowEndGame] = useState(false);
   // A Predator or Grub inspected read-only (no attack armed) — design
   // mockup 6a's dossier doubling as a reference card. Separate from
   // pendingPick since it's a non-committal peek, not part of the action
@@ -407,7 +410,11 @@ function App() {
   // every version of the game to show, saved or still saving, comes back out
   // of it through showView. One per session.
   const saveQueueRef = useRef(null);
+  // True while this device is ending the game for everyone. It goes straight
+  // to the entry screen, so the result shouldn't flash up on the way.
+  const endingRef = useRef(false);
   function showView(view) {
+    if (endingRef.current) return;
     setGameState(view.state);
     const reveal = view.dayEndReveal;
     const revealKey = reveal ? `${reveal.day}|${reveal.season}` : null;
@@ -757,14 +764,40 @@ function App() {
     }
   }
 
-  // Forgets this device's session locally (localStorage + the URL) and
+  // For good: gives up this device's seat as well. Used once a game is over
+  // or ended, or to bail on a lobby you're stuck in.
+  function quitSession() {
+    if (sessionCode) remoteSession.clearMySeat(sessionCode);
+    leaveSession();
+  }
+
+  // Stops the game on every device. Goes around the save queue because
+  // there's nothing to show early: this device leaves once it's saved.
+  async function endForAll() {
+    endingRef.current = true;
+    let timer;
+    try {
+      await Promise.race([
+        remoteSession.saveChange(sessionCode, `end-${myPlayerId}`, ({ state }) =>
+          state.gameOver ? null : { state: { ...state, gameOver: true, won: false, endedEarlyBy: myPlayerId }, dayEndPending: false },
+        ),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Timed out')), END_GAME_TIMEOUT_MS);
+        }),
+      ]);
+      quitSession();
+    } finally {
+      clearTimeout(timer);
+      endingRef.current = false;
+    }
+  }
+
+  // Forgets which session this device was in (localStorage + the URL) and
   // resets all session-derived state back to a clean slate — the shared
   // Firestore doc itself is untouched, so this only affects what *this*
-  // device reconnects to on its next load, not the other seats. Used once
-  // a game is over (or you want to bail on a lobby you're stuck in) so a
-  // refresh doesn't keep reopening the same finished/abandoned game.
+  // device reconnects to on its next load, not the other seats. The seat
+  // stays claimed, so joining with the same code picks the game back up.
   function leaveSession() {
-    if (sessionCode) remoteSession.clearMySeat(sessionCode);
     clearStoredSessionCode();
     setSessionCode(null);
     setHostConfig(null);
@@ -781,7 +814,12 @@ function App() {
     playedRef.current.clear();
     seenStateRef.current = null;
     setDayEndPending(false);
+    setDayEndReveal(null);
+    dismissedRevealKeyRef.current = null;
     setPendingPick(null);
+    setInspectingTarget(null);
+    setMobilePlayerSheetOpen(false);
+    setShowEndGame(false);
     setSoloFlow(false);
     setPendingName(null);
     soloStartingRef.current = false;
@@ -824,6 +862,17 @@ function App() {
     remoteSession.lockInChicken(sessionCode, myPlayerId, chickenName, startingLocation).catch((e) => setError(e.message));
   }
 
+  const endGameDialog = () =>
+    showEndGame &&
+    html`<${EndGameDialog}
+      solo=${hostConfig?.playerCount === 1}
+      code=${sessionCode}
+      onLeave=${leaveSession}
+      onQuit=${quitSession}
+      onEndForAll=${gameState ? endForAll : null}
+      onClose=${() => setShowEndGame(false)}
+    />`;
+
   // Everything before the board shares one backdrop, so it keeps drifting
   // from screen to screen instead of starting over.
   const openingScreen = () => {
@@ -843,7 +892,7 @@ function App() {
         onUpdateHostConfig=${handleUpdateHostConfig}
         onStart=${handleStartDraft}
         onToggleReady=${handleToggleReady}
-        onLeave=${leaveSession}
+        onLeave=${quitSession}
         error=${error}
       />`;
     }
@@ -858,6 +907,7 @@ function App() {
       chosenChicken=${chosenChicken}
       myPlayerId=${myPlayerId}
       onLockIn=${handleLockIn}
+      onLeave=${() => setShowEndGame(true)}
     />`;
   };
 
@@ -867,6 +917,7 @@ function App() {
         <${Village} />
         ${openingScreen()}
         <${EffectsControls} />
+        ${shown === 'chickenDraft' && endGameDialog()}
         ${doors && html`<${BarnDoors} phase=${doors} />`}
       </div>
     `;
@@ -897,18 +948,19 @@ function App() {
   // waits behind the ending scene, which fades out onto it.
   if (screen === 'gameOver' && (!nextScene || nextScene.kind === 'ending')) {
     const won = gameState.won;
+    const endedBy = gameState.endedEarlyBy;
     const predatorsDefeated = gameState.predators.filter((p) => p.defeated).length;
     const survivors = gameState.players.filter((p) => p.alive).length;
-    const poster = won
+    const poster = won || endedBy
       ? gameState.players.map((p) => ({ name: p.chickenName, art: chickenImagePath(p.chickenName, p.stage) }))
       : gameState.predators.filter((p) => !p.defeated && p.revealed).map((p) => ({ name: p.name, art: predatorImagePath(p.name, p.stage) }));
     return html`
       ${scene()}
       <div class="dossier-backdrop">
-        <div class=${`dossier-panel kind-${won ? 'victory' : 'loss'}`}>
+        <div class=${`dossier-panel kind-${won ? 'victory' : endedBy ? 'grub' : 'loss'}`}>
           <div class="dossier-header">
             <span class="dossier-eyebrow">GAME OVER</span>
-            <span class="dossier-title">${won ? 'Victory!' : 'Defeat'}</span>
+            <span class="dossier-title">${won ? 'Victory!' : endedBy ? 'Ended Early' : 'Defeat'}</span>
             <span class="dossier-subtitle">${gameState.season} · Day ${gameState.day}</span>
           </div>
 
@@ -922,7 +974,7 @@ function App() {
                       <img src=${p.art} alt=${p.name} onError=${(e) => { e.currentTarget.style.display = 'none'; }} /></span>`,
                   )}
                 </div>
-                <div class="dossier-portrait-label">${won ? 'All Predators Defeated' : 'The Flock Has Fallen'}</div>
+                <div class="dossier-portrait-label">${won ? 'All Predators Defeated' : endedBy ? 'The Flock' : 'The Flock Has Fallen'}</div>
               </div>
               <div class="dossier-stat-row">
                 <div class="dossier-stat">
@@ -938,9 +990,9 @@ function App() {
 
             <div class="dossier-detail-col">
               <div class="dossier-section">
-                <span class="dossier-section-title">${won ? 'RESULT' : 'CAUSE'}</span>
+                <span class="dossier-section-title">${won || endedBy ? 'RESULT' : 'CAUSE'}</span>
                 <div class="dossier-flavor-text">
-                  ${endingText(gameState)}
+                  ${endedBy ? `${playerNames[endedBy] ?? endedBy} ended this game before it was finished.` : endingText(gameState)}
                 </div>
               </div>
 
@@ -963,7 +1015,7 @@ function App() {
           <div class="dossier-footer outcome-footer">
             ${together && html`<${ReactionRow} reactions=${reactions} />`}
             <div class="dossier-spacer"></div>
-            <button type="button" class="dossier-btn-confirm" onClick=${leaveSession}>LEAVE GAME</button>
+            <button type="button" class="dossier-btn-confirm" onClick=${quitSession}>LEAVE GAME</button>
           </div>
         </div>
       </div>
@@ -1082,6 +1134,7 @@ function App() {
         dayEndReveal=${dayEndReveal}
         onDismissReveal=${handleDismissDayEndReveal}
         onWeatherFlip=${handleWeatherFlip}
+        onEndGame=${() => setShowEndGame(true)}
       />`}
 
       <div class="gs-topbar">
@@ -1115,8 +1168,10 @@ function App() {
         <button type="button" class="table-view-toggle" onClick=${() => setTableView((v) => !v)}>
           ⤢ ${tableView ? 'Exit table view' : 'Table view'}
         </button>
+        <button type="button" class="table-view-toggle" onClick=${() => setShowEndGame(true)}>End game</button>
       </div>
       ${showHowToPlay && html`<${HowToPlay} onClose=${() => setShowHowToPlay(false)} />`}
+      ${endGameDialog()}
 
       <div class="gs-mid">
         ${!tableView && html`<div class="gs-side-panel">${sidebarPanel()}</div>`}
@@ -1172,6 +1227,7 @@ function App() {
         onShowHowToPlay=${() => setShowHowToPlay(true)}
         actionBarFactory=${actionBar}
         reactButton=${reactButton}
+        onEndGame=${() => setShowEndGame(true)}
       />
       ${mobilePlayerSheetOpen &&
       html`<${MobilePlayerSheet}

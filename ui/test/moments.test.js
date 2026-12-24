@@ -123,3 +123,9 @@ test('every Loot Drop has a name and a text, and every Weather Card a look', () 
   for (const card of [...Object.values(seasons).flat(), ...eggspansion]) assert.ok(WEATHER_WITH_LOOKS.includes(card.name), card.name);
   assert.ok(weatherLook('Something new').sky);
 });
+
+test('a game someone called off has no ending scene', () => {
+  const s = newGame();
+  assert.deepEqual(kinds(s, { ...s, gameOver: true }), ['ending']);
+  assert.deepEqual(kinds(s, { ...s, gameOver: true, endedEarlyBy: 'p2' }), []);
+});
