@@ -557,7 +557,7 @@ input.entry-code-box.is-filled {
 }
 
 .draft-leaf.is-back {
-  animation-direction: reverse;
+  animation-name: leaf-turn-back;
 }
 
 .draft-spread.is-turning .draft-stage-row,
@@ -1006,6 +1006,15 @@ input.entry-code-box.is-filled {
 
 @keyframes chip-flip {
   from { opacity: 0; transform: rotateX(90deg); }
+}
+
+/* Not just leaf-turn reversed: either way the leaf has to end invisible, or
+   it stays lying over the portrait. */
+@keyframes leaf-turn-back {
+  0% { opacity: 0; transform: rotateY(-178deg); }
+  15% { opacity: 1; }
+  80% { opacity: 1; transform: rotateY(0); }
+  100% { opacity: 0; transform: rotateY(0); }
 }
 
 @keyframes leaf-turn {
