@@ -2,11 +2,12 @@ import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
 import { loadGrubCards, activeWeatherName, getOwnAndBorrowedAbilities, OUTSIDE_LOCATIONS } from '../engine.js';
 import { monogram } from '../cardVisuals.js';
-import { Board, playerColor, BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardZoomFrame } from './board.js';
+import { Board, playerColor, BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardZoomFrame, boardImageForDifficulty } from './board.js';
 import { healCap, eatCap } from './actionBar.js';
 import { ProductionReveal } from './productionReveal.js';
 import { PlayerPanel } from './playerPanel.js';
 import { chickenImagePath } from '../chickenArt.js';
+import { predatorImagePath } from '../predatorArt.js';
 import { EffectsControls } from './effectsControls.js';
 
 // Design mockups 7a ("Play") / 7b ("Place focus"): the mobile game
@@ -50,10 +51,31 @@ function placeInfo(state, location) {
   return { side, deckSide, grubCard, predator };
 }
 
-function MobileBoardOverview({ state, hereLocation, focusMoveTarget, onTapLocation }) {
+const hideBrokenImage = (e) => { e.currentTarget.style.display = 'none'; };
+
+// A portrait with a name strip: a player (strip in their colour) or a
+// predator. Initials show through if the art is missing.
+function MapMarker({ name, initials, art, color, kind }) {
+  return html`
+    <span class=${`mobile-board-marker ${kind}`}>
+      <span class="mobile-board-portrait" style=${color ? { borderColor: color } : undefined}>
+        ${initials}
+        ${art && html`<img src=${art} alt="" onError=${hideBrokenImage} />`}
+      </span>
+      <span class="mobile-board-label" style=${color ? { background: color } : undefined}>${name}</span>
+    </span>
+  `;
+}
+
+function edgeClass(anchor) {
+  if (anchor.x < 25) return 'edge-left';
+  return anchor.x > 75 ? 'edge-right' : '';
+}
+
+function MobileBoardOverview({ state, playerNames, hereLocation, focusMoveTarget, onTapLocation }) {
   return html`
     <div class="mobile-board-overview">
-      <img class="mobile-board-img" src="assets/boards/board-normal.jpg" alt="Flock Together board" />
+      <img class="mobile-board-img" src=${boardImageForDifficulty(state.config.difficulty)} alt="Flock Together board" />
       <div class="mobile-board-scrim"></div>
       ${ALL_LOCATIONS.map((loc) => {
         const anchor = BOARD_ANCHORS[LOCATION_ANCHOR_KEY[loc]];
@@ -66,9 +88,24 @@ function MobileBoardOverview({ state, hereLocation, focusMoveTarget, onTapLocati
             style=${{ left: `${anchor.x}%`, top: `${anchor.y}%`, width: `${anchor.w}%`, height: `${anchor.h}%` }}
             onClick=${() => onTapLocation(loc)}
           >
-            ${here.map((p) => html`<span key=${p.id} class="mobile-board-token" style=${{ background: playerColor(state, p.id) }}>${(p.id).slice(0, 2)}</span>`)}
-            ${predator &&
-            html`<span class="mobile-board-predator-badge">${monogram(predator.name)}</span>`}
+            <div class=${`mobile-board-group ${edgeClass(anchor)}`}>
+              ${predator &&
+              html`<${MapMarker} kind="predator" name=${predator.name} initials=${monogram(predator.name)} art=${predatorImagePath(predator.name, predator.stage)} />`}
+              ${here.length > 0 &&
+              html`<div class="mobile-board-players">
+                ${here.map((p) => {
+                  const name = playerNames?.[p.id] ?? p.id;
+                  return html`<${MapMarker}
+                    key=${p.id}
+                    kind="player"
+                    name=${name}
+                    initials=${name.slice(0, 2)}
+                    art=${chickenImagePath(p.chickenName, p.stage)}
+                    color=${playerColor(state, p.id)}
+                  />`;
+                })}
+              </div>`}
+            </div>
           </div>
         `;
       })}
@@ -102,6 +139,7 @@ export function MobilePlay({
   formatLogEntry,
   onInspectTarget,
   onOpenPlayerSheet,
+  onShowHowToPlay,
   actionBarFactory,
 }) {
   const [focusLocation, setFocusLocation] = useState(null);
@@ -191,11 +229,10 @@ export function MobilePlay({
 
   const topbar = html`
     <div class="mobile-play-topbar">
-      <span class="mobile-play-brand">FLOCK</span>
       <span class="mobile-play-season">${state.season.toUpperCase()}</span>
       <span class="mobile-play-day">Day ${state.day} · ${weatherName ?? '—'}</span>
-      <div class="gs-spacer"></div>
       <${EffectsControls} />
+      <button type="button" class="mobile-play-icon-btn" aria-label="How to Play" onClick=${onShowHowToPlay}>?</button>
       <button type="button" class="mobile-play-icon-btn" onClick=${() => setMenuOpen(true)}>⋯</button>
     </div>
   `;
@@ -354,7 +391,7 @@ export function MobilePlay({
   return html`
     <div class="mobile-play">
       ${topbar}
-      <${MobileBoardOverview} state=${state} hereLocation=${hereLocation} focusMoveTarget=${pickingMove} onTapLocation=${tapLocation} />
+      <${MobileBoardOverview} state=${state} playerNames=${playerNames} hereLocation=${hereLocation} focusMoveTarget=${pickingMove} onTapLocation=${tapLocation} />
       <div class="mobile-play-sheet">
         <div class="mobile-play-here-card">
           <div class="mobile-play-here-label">YOU ARE HERE</div>

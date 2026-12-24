@@ -4,6 +4,7 @@ import { monogram, SEASON_COLORS } from '../cardVisuals.js';
 import { chickenImagePath } from '../chickenArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { grubImagePath } from '../grubArt.js';
+import { cleanEffectText } from '../combatSteps.js';
 
 // Muted painted steps (docs/design-handoff: painterly, 5c) — off the old
 // saturated web hues, extended from the handoff's 4 to the full 6-player
@@ -200,10 +201,30 @@ function PlayerTokens({ state, location, playerNames }) {
   `;
 }
 
+// The full rules for the predator card being pointed at. A printed effect
+// runs to 160 characters, which can't be read at the card's own size, so the
+// card shows the art and numbers and this carries the text. Touch devices
+// have no hover; tapping the card opens the dossier with the same text.
+function PredatorRules({ predator, side }) {
+  const data = findPredator(predator.name);
+  const stageData = data.stages.find((s) => s.stage === predator.stage);
+  return html`
+    <div class=${`predator-rules side-${side}`}>
+      <div class="predator-rules-name">${predator.name}</div>
+      <div class="predator-rules-species">${data.species} · Stage ${predator.stage}${predator.isBoss ? ' · Boss' : ''}</div>
+      ${!predator.defeated &&
+      html`
+        <div class="predator-rules-line"><b>Return attack:</b> ${stageData?.returnAttack ?? '?'}</div>
+        ${stageData?.effect && html`<div class="predator-rules-line"><b>Effect:</b> ${cleanEffectText(stageData.effect)}</div>`}
+      `}
+      <div class="predator-rules-line"><b>Loot:</b> ${data.lootDrop ?? '—'}</div>
+    </div>
+  `;
+}
+
 // One frame, one optional art layer (design mockup turn 3 — "card
 // anatomy"): a colour band for the card's kind, a monogram plate standing
-// in for real art, and rules text. Predators and Grubs both use this; the
-// data shape only needs { kind, name, subtitle, band, hp, text }.
+// in for real art, and the card's numbers.
 function PredatorCard({ predator, clickable, onSelect }) {
   if (!predator.revealed) {
     return html`
@@ -222,7 +243,8 @@ function PredatorCard({ predator, clickable, onSelect }) {
       onClick=${clickable ? onSelect : undefined}
     >
       <div class="card-plate-header">
-        <span>PREDATOR · STAGE ${predator.stage} ${predator.isBoss ? '👑' : ''}</span>
+        <span>STAGE ${predator.stage}</span>
+        <span class="card-plate-hp">♥ ${predator.health}/${predator.maxHealth}</span>
       </div>
       <div class="card-plate-art">
         <span class="monogram">${monogram(predator.name)}</span>
@@ -235,13 +257,11 @@ function PredatorCard({ predator, clickable, onSelect }) {
         />`}
       </div>
       <div class="card-plate-body">
-        <div class="card-plate-title-row">
-          <span class="card-plate-name">${predator.name} · ${data.species}</span>
-          <span class="card-plate-hp">♥ ${predator.health}/${predator.maxHealth}</span>
-        </div>
+        <div class="card-plate-name">${predator.isBoss ? '👑 ' : ''}${predator.name}</div>
         <div class="health-bar"><div class="health-fill" style=${{ width: `${(predator.health / predator.maxHealth) * 100}%` }}></div></div>
-        ${!predator.defeated && html`<div class="ref-text card-effect-text">Return attack: ${stageData?.returnAttack ?? '?'} — ${stageData?.effect ?? ''}</div>`}
-        ${predator.defeated && html`<div class="ref-text loot">Loot: ${data.lootDrop ?? '—'}</div>`}
+        ${predator.defeated
+          ? html`<div class="ref-text loot">Defeated</div>`
+          : html`<div class="ref-text">Return attack ${stageData?.returnAttack ?? '?'}${stageData?.effect ? ' + effect' : ''}</div>`}
       </div>
     </div>
   `;
@@ -324,8 +344,9 @@ function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendi
   }
 
   return html`
-    <div class="board-slot" style=${{ ...anchorStyle(anchor), width: `${anchor.w}cqw` }}>
+    <div class="board-slot predator-slot" style=${{ ...anchorStyle(anchor), width: `${anchor.w}cqw` }}>
       <${PredatorCard} predator=${predator} clickable=${predator.revealed && !predator.defeated} onSelect=${selectPredator} />
+      ${predator.revealed && html`<${PredatorRules} predator=${predator} side=${anchor.x < 50 ? 'right' : 'left'} />`}
     </div>
   `;
 }

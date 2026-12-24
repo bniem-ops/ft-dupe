@@ -331,7 +331,7 @@ export interface GameState {
   // (never dispatched, so reducer.ts's switch never needs a case for them) —
   // every stage 2/3 player's production roll, visible in the UI's toast/log
   // for trust, whether or not it paused for a reveal decision.
-  actionLog: (Action | ProductionRollLogEntry | CombatRollLogEntry | CombatOutcomeLogEntry | WeatherRollLogEntry)[];
+  actionLog: (LoggedAction | ProductionRollLogEntry | CombatRollLogEntry | CombatOutcomeLogEntry | WeatherRollLogEntry)[];
   // Phase 11j: board-placed eggs anyone at that location can collect
   // (Bacaw!, Dedication) — a shared resource on the map, not a per-player one.
   boardEggs: Partial<Record<Location, number>>;
@@ -464,6 +464,36 @@ export type Action =
   // (Deus Eggs Machina, 1 egg) rolls fresh; 'adjust' (Strategem, N eggs)
   // shifts the stored roll by direction*eggsToSpend.
   | { type: 'resolveProductionReveal'; playerId: string; choice: 'keep' | 'reroll' | 'adjust'; eggsToSpend?: number; direction?: 1 | -1 };
+
+// What a card-like action did, recorded beside it in GameState.actionLog by
+// reducer.ts (see actionEffects.ts). Purely a record for the UI's log:
+// nothing in the engine reads it back. Fields are left off, never set to
+// undefined, when they don't apply.
+export interface PlayerChange {
+  playerId: string;
+  health?: number;
+  food?: number;
+  eggs?: number;
+  meals?: number;
+  grewToStage?: Stage;
+  fell?: boolean;
+}
+
+export interface ActionTargetEffect {
+  name: string; // predator name, or the Grub card's own name
+  damage: number;
+  defeated: boolean;
+  revivedWithHealth?: number;
+}
+
+export interface ActionEffects {
+  cardName?: string; // a Bonus Card's shorthand, or a Grub's name
+  copiedCardName?: string; // Lucky Cricket: the Bonus Card it copied
+  target?: ActionTargetEffect;
+  changes?: PlayerChange[];
+}
+
+export type LoggedAction = Action & { effects?: ActionEffects };
 
 // Not part of the dispatchable Action union above — appended directly to
 // GameState.actionLog by turn.ts/actions.ts, never through reducer.ts.
