@@ -273,6 +273,11 @@
     font-size: 15px;
   }
 }
+@media (min-width: 901px) and (max-width: 960px) {
+  .gs-title {
+    display: none;
+  }
+}
 
 @media (max-width: 900px) {
   /* In the footer, beside Log and End Turn. */
@@ -298,4 +303,90 @@
   .reaction-layer:not(.is-low) .reaction-bubble {
     bottom: calc(100% - 330px);
   }
+}
+
+/* --- Ending or leaving a game (endGame.js) --- */
+.dossier-panel.end-game-panel {
+  max-width: 440px;
+}
+
+.end-game-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
+}
+
+.end-game-body p,
+.end-game-body .error-banner {
+  margin: 0;
+}
+
+.end-game-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(74, 53, 39, 0.35);
+  border-radius: 3px;
+  background: rgba(74, 53, 39, 0.06);
+  color: var(--gs-notebook-text);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.end-game-choice b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
+}
+
+.end-game-choice span {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.end-game-choice.is-final {
+  background: var(--gs-blood);
+  border-color: var(--gs-blood);
+  color: #f4ecd6;
+}
+
+.end-game-choice:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.end-game-choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.end-game-keep {
+  min-height: 44px;
+  background: none;
+  border: none;
+  color: var(--gs-notebook-text);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-end-game-btn {
+  min-height: 46px;
+  margin-top: 6px;
+  border: 1.5px solid rgba(240, 227, 196, 0.35);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--gs-parchment);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* The day-end panel is pale, so the usual pale text would vanish on it. */
+.dossier-panel.kind-dayend .dossier-btn-secondary {
+  color: var(--gs-notebook-text);
+  text-decoration: underline;
 }

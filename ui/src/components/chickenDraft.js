@@ -201,7 +201,7 @@ function TablePanel({ seatIds, seats, chosenChicken, allCandidates, myPlayerId }
 // AT THE TABLE shows every seat's pair face-up — dealtChickens (passed as
 // allCandidates) is already synced to every device, so this needs no
 // engine change, just forwarding the full map instead of only your own pair.
-export function ChickenDraft({ predators, candidates, allCandidates, lockedIn, seatIds, seats, chosenChicken, myPlayerId, onLockIn }) {
+export function ChickenDraft({ predators, candidates, allCandidates, lockedIn, seatIds, seats, chosenChicken, myPlayerId, onLockIn, onLeave }) {
   const [openBook, setOpenBook] = useState(() => Math.max(0, candidates.indexOf(lockedIn)));
   const [turn, setTurn] = useState(0);
   const hatched = useRef(new Set(lockedIn ? candidates : [])).current;
@@ -231,6 +231,7 @@ export function ChickenDraft({ predators, candidates, allCandidates, lockedIn, s
         <span class="draft-subhead">Two booklets are on the table in front of you. Take your time.</span>
         <div class="draft-topbar-spacer"></div>
         <span class="draft-topbar-count">${lockedCount} OF ${filledSeats.length} LOCKED IN</span>
+        <button type="button" class="roost-leave-btn" onClick=${onLeave}>Leave</button>
       </div>
 
       <${PredatorsStrip} predators=${predators} />

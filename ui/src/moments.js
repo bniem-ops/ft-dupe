@@ -57,7 +57,8 @@ export function findMoments(before, after) {
   const left = (state) => state.weather.seasonDecks[after.season].length;
   if (sameDay && left(after) < left(before) && after.weather.active) add('weather', `${after.season}|${left(after)}`, { midDay: true });
 
-  if (after.gameOver && !before.gameOver) add('ending', 'only', {});
+  // A game someone called off has no last stand to show.
+  if (after.gameOver && !before.gameOver && !after.endedEarlyBy) add('ending', 'only', {});
   return moments;
 }
 

@@ -160,6 +160,7 @@ export function MobilePlay({
   onShowHowToPlay,
   actionBarFactory,
   reactButton,
+  onEndGame,
 }) {
   const [focusLocation, setFocusLocation] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -253,7 +254,7 @@ export function MobilePlay({
       <span class="mobile-play-day">Day ${state.day} · ${weatherName ?? '—'}</span>
       <${EffectsControls} />
       <button type="button" class="mobile-play-icon-btn" aria-label="How to Play" onClick=${onShowHowToPlay}>?</button>
-      <button type="button" class="mobile-play-icon-btn" onClick=${() => setMenuOpen(true)}>⋯</button>
+      <button type="button" class="mobile-play-icon-btn" aria-label="Flock and end game" onClick=${() => setMenuOpen(true)}>⋯</button>
     </div>
   `;
 
@@ -347,6 +348,24 @@ export function MobilePlay({
     </div>
   `;
 
+  const flockSheet = () =>
+    menuOpen &&
+    html`<${MobileFlockSheet}
+      opponents=${opponents}
+      currentPlayer=${currentPlayer}
+      state=${state}
+      dispatch=${dispatch}
+      pendingPick=${pendingPick}
+      setPendingPick=${setPendingPick}
+      myPlayerId=${myPlayerId}
+      playerNames=${playerNames}
+      onClose=${() => setMenuOpen(false)}
+      onEndGame=${() => {
+        setMenuOpen(false);
+        onEndGame();
+      }}
+    />`;
+
   if (focusLocation) {
     const anchor = BOARD_ANCHORS[LOCATION_ANCHOR_KEY[focusLocation]];
     const frame = boardZoomFrame(anchor, PLACE_VIEWPORT, ZOOM_FACTOR);
@@ -393,18 +412,7 @@ export function MobilePlay({
         </div>
       </div>
 
-      ${menuOpen &&
-      html`<${MobileFlockSheet}
-        opponents=${opponents}
-        currentPlayer=${currentPlayer}
-        state=${state}
-        dispatch=${dispatch}
-        pendingPick=${pendingPick}
-        setPendingPick=${setPendingPick}
-        myPlayerId=${myPlayerId}
-        playerNames=${playerNames}
-        onClose=${() => setMenuOpen(false)}
-      />`}
+      ${flockSheet()}
       ${logOpen && html`<${MobileLogSheet} recentLog=${recentLog} formatLogEntry=${formatLogEntry} playerNames=${playerNames} onClose=${() => setLogOpen(false)} />`}
     `;
   }
@@ -431,7 +439,7 @@ export function MobilePlay({
       </div>
     </div>
 
-    ${menuOpen && html`<${MobileFlockSheet} opponents=${opponents} currentPlayer=${currentPlayer} playerNames=${playerNames} onClose=${() => setMenuOpen(false)} />`}
+    ${flockSheet()}
     ${logOpen && html`<${MobileLogSheet} recentLog=${recentLog} formatLogEntry=${formatLogEntry} playerNames=${playerNames} onClose=${() => setLogOpen(false)} />`}
   `;
 }
@@ -440,7 +448,7 @@ export function MobilePlay({
 // it entirely would regress the old mobile Flock tab, so the otherwise-
 // undefined "⋯" button opens this instead: the same per-opponent info
 // the desktop right-rail's expand card already shows, just listed.
-function MobileFlockSheet({ opponents, currentPlayer, state, dispatch, pendingPick, setPendingPick, myPlayerId, playerNames, onClose }) {
+function MobileFlockSheet({ opponents, currentPlayer, state, dispatch, pendingPick, setPendingPick, myPlayerId, playerNames, onClose, onEndGame }) {
   return html`
     <div class="mobile-play-overlay" onClick=${(e) => e.target === e.currentTarget && onClose()}>
       <div class="mobile-play-overlay-sheet">
@@ -465,6 +473,7 @@ function MobileFlockSheet({ opponents, currentPlayer, state, dispatch, pendingPi
               playerNames=${playerNames}
             />`,
           )}
+          <button type="button" class="mobile-end-game-btn" onClick=${onEndGame}>End game</button>
         </div>
       </div>
     </div>
