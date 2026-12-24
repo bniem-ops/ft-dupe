@@ -35,3 +35,9 @@ export function predatorImagePath(predatorName, stage) {
   if (!slug) return null;
   return `assets/predators/${slug}-${season}.jpg`;
 }
+
+// The spring portrait again at 360px wide, for the opening screens (see
+// chickenThumbPath).
+export function predatorThumbPath(predatorName) {
+  return predatorImagePath(predatorName, 1)?.replace('assets/', 'assets/thumbs/') ?? null;
+}

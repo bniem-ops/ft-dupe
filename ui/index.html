@@ -13,6 +13,7 @@
   />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="combat-scene.css" />
+  <link rel="stylesheet" href="opening.css" />
   <script type="importmap">
   {
     "imports": {
@@ -47,9 +48,37 @@
     <filter id="wash" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="9"/>
     </filter>
+    <!-- Drawn in currentColor so an egg can wear its player's color. -->
+    <radialGradient id="egg-light" cx="36%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#2b1a0c" stop-opacity="0.5"/>
+    </radialGradient>
+    <symbol id="egg" viewBox="0 0 100 130">
+      <path fill="currentColor" d="M50 4C76 4 96 48 96 80C96 110 76 127 50 127C24 127 4 110 4 80C4 48 24 4 50 4Z"/>
+      <g fill="#4a2c12" opacity="0.28">
+        <ellipse cx="30" cy="48" rx="3.5" ry="2.6"/><ellipse cx="62" cy="34" rx="2.4" ry="3"/><ellipse cx="72" cy="62" rx="4" ry="3"/>
+        <ellipse cx="44" cy="84" rx="3" ry="2.4"/><ellipse cx="22" cy="86" rx="2.4" ry="3"/><ellipse cx="66" cy="98" rx="3.6" ry="2.6"/>
+        <ellipse cx="48" cy="22" rx="2" ry="1.6"/><ellipse cx="82" cy="84" rx="2.2" ry="2.8"/><ellipse cx="40" cy="110" rx="2.6" ry="2"/>
+      </g>
+      <path fill="url(#egg-light)" d="M50 4C76 4 96 48 96 80C96 110 76 127 50 127C24 127 4 110 4 80C4 48 24 4 50 4Z"/>
+    </symbol>
   </defs></svg>
+  <!-- Shown while the code and Firebase are still downloading; app.js fades
+       it out once there's a real screen behind it. Same look as the Loading
+       component in src/components/opening.js. -->
+  <div id="boot" class="loading-screen" role="status">
+    <span class="egg" aria-hidden="true"><svg class="egg-half" viewBox="0 0 100 130"><use href="#egg"/></svg></span>
+    <div class="loading-shadow"></div>
+    <div class="entry-wordmark">FLOCK TOGETHER</div>
+    <div class="loading-text">Warming the coop…</div>
+  </div>
   <div id="app"></div>
   <script src="../data/firebase-config.js"></script>
-  <script type="module" src="src/app.js"></script>
+  <script
+    type="module"
+    src="src/app.js"
+    onerror="document.querySelector('#boot .loading-text').textContent = 'The game couldn’t load. Check your connection, then refresh.'"
+  ></script>
 </body>
 </html>

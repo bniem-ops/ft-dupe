@@ -1,5 +1,5 @@
-// Sound and pacing preferences for the combat scene, plus the sounds
-// themselves. Per device (localStorage), never synced: one player muting
+// Sound and pacing preferences for the combat scene and the opening screens,
+// plus the sounds themselves. Per device (localStorage), never synced: one player muting
 // their phone shouldn't mute the table.
 //
 // Sounds are synthesized with the browser's own Web Audio, so there are no
@@ -121,6 +121,37 @@ export const SOUNDS = {
   claw(ac, out, t) {
     for (let i = 0; i < 3; i++) noise(ac, out, { t: t + i * 0.05, length: 0.1, from: 4200, to: 1500, q: 2, peak: 0.45 });
     tone(ac, out, { t, from: 150, to: 55, length: 0.25, peak: 0.6 });
+  },
+  // --- Opening screens ---
+  pop(ac, out, t) {
+    tone(ac, out, { t, from: 300, to: 620, length: 0.1, peak: 0.28 });
+    noise(ac, out, { t: t + 0.07, length: 0.05, from: 1500, q: 2, peak: 0.25 });
+  },
+  crack(ac, out, t) {
+    [0, 0.09, 0.15].forEach((d) => noise(ac, out, { t: t + d, length: 0.03, from: 3200, to: 2100, q: 3, peak: 0.8 }));
+  },
+  peep(ac, out, t) {
+    tone(ac, out, { t, from: 2300, to: 3100, length: 0.09, peak: 0.1 });
+    tone(ac, out, { t: t + 0.14, from: 2500, to: 3300, length: 0.11, peak: 0.1 });
+  },
+  page(ac, out, t) {
+    noise(ac, out, { t, length: 0.26, from: 2200, to: 5200, q: 0.8, peak: 0.28, attack: 0.09 });
+  },
+  deal(ac, out, t) {
+    noise(ac, out, { t, length: 0.09, from: 3600, to: 1400, q: 0.9, peak: 0.4 });
+  },
+  stamp(ac, out, t) {
+    tone(ac, out, { t, from: 150, to: 60, length: 0.18, peak: 0.6 });
+    noise(ac, out, { t, length: 0.07, from: 900, q: 1, peak: 0.6 });
+  },
+  doorShut(ac, out, t) {
+    noise(ac, out, { t, length: 0.45, from: 260, to: 480, q: 2, peak: 0.6, attack: 0.2 });
+    tone(ac, out, { t: t + 0.36, from: 120, to: 48, length: 0.26, peak: 0.6 });
+    noise(ac, out, { t: t + 0.36, length: 0.09, from: 700, q: 1, peak: 0.6 });
+  },
+  doorOpen(ac, out, t) {
+    tone(ac, out, { t, from: 210, to: 330, length: 0.4, peak: 0.05, type: 'sawtooth', attack: 0.1 });
+    noise(ac, out, { t: t + 0.05, length: 0.5, from: 480, to: 240, q: 2, peak: 0.45, attack: 0.15 });
   },
   heal(ac, out, t) {
     [523, 659, 784].forEach((f, i) => tone(ac, out, { t: t + i * 0.09, from: f, length: 0.25, peak: 0.2 }));

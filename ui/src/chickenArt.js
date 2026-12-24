@@ -29,6 +29,15 @@ const STAGE_WORD = {
   3: { rooster: 'rooster', hen: 'hen' },
 };
 
+// The chick portrait again at 360px wide (about 25KB instead of 600KB), for
+// the opening screens, which show many birds at once on a cold cache.
+export function chickenThumbPath(chickenName) {
+  const art = CHICKEN_ART[chickenName];
+  return art ? `assets/thumbs/chickens/${art.slug}-chick.jpg` : null;
+}
+
+export const CHICKENS_WITH_ART = Object.keys(CHICKEN_ART);
+
 // Returns the board asset path for this chicken at this stage, or null if
 // the chicken (or that stage's image) isn't in the roster above yet.
 export function chickenImagePath(chickenName, stage) {
