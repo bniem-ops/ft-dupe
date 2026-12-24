@@ -1819,6 +1819,9 @@ input.entry-code-box:focus {
 .game .error-banner {
   margin: 0.5em 0.8em;
   flex: none;
+  /* Above .dossier-backdrop, or a failed day-end would look like nothing happened. */
+  position: relative;
+  z-index: 41;
 }
 
 /* --- Top bar --- */

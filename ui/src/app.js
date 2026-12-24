@@ -23,7 +23,8 @@ import { Entry } from './components/entry.js';
 import { SoloSetup } from './components/soloSetup.js';
 import { Lobby } from './components/lobby.js';
 import { ChickenDraft } from './components/chickenDraft.js';
-import { remoteSession, fromSyncedDoc } from './remoteSession.js';
+import { remoteSession, viewFromDoc } from './remoteSession.js';
+import { createSaveQueue, assertSameTurn, assertSameGrub, assertSameChoice, newLogEntries } from './saveQueue.js';
 import { Board, playerColor } from './components/board.js';
 import { PlayerPanel, AvatarStrip } from './components/playerPanel.js';
 import { ActionBar } from './components/actionBar.js';
@@ -314,7 +315,9 @@ function App() {
   // reconnect-after-refresh (which arrives with a whole backlog already in
   // it) doesn't replay every past roll's animation at once — only entries
   // added *after* that point count as "new."
-  const seenLogLengthRef = useRef(null);
+  const seenLogRef = useRef(null);
+  // Tells one roll or attack animation from the next.
+  const animationKeyRef = useRef(0);
   // Attacks waiting to play (or playing) in the full-screen combat scene,
   // oldest first. Fed by the same "what's new in actionLog" check as the
   // die, so it plays for everyone at the table, not just the attacker.
@@ -325,18 +328,15 @@ function App() {
   useLayoutEffect(() => {
     const log = gameState?.actionLog;
     if (!log) return;
-    if (seenLogLengthRef.current === null) {
-      seenLogLengthRef.current = log.length;
-      return;
-    }
-    const prevLength = seenLogLengthRef.current;
-    seenLogLengthRef.current = log.length;
-    if (log.length <= prevLength) return; // e.g. a fresh game just started
-    const allNew = log.slice(prevLength);
+    const seen = seenLogRef.current;
+    seenLogRef.current = log;
+    if (seen === null) return;
+    const allNew = newLogEntries(seen, log);
+    if (allNew.length === 0) return;
     const { attacks, rest } = splitCombat(allNew);
     const playScenes = pace !== 'off' && attacks.length > 0;
     if (playScenes) {
-      const scenes = attacks.map((a, i) => ({ ...a, key: `${prevLength}-${i}` }));
+      const scenes = attacks.map((a) => ({ ...a, key: ++animationKeyRef.current }));
       // One action makes at most two attacks. More than that means this
       // device was away and is catching up: show only the latest.
       setCombatQueue((queue) => (scenes.length > 2 ? scenes.slice(-1) : [...queue, ...scenes]));
@@ -348,11 +348,11 @@ function App() {
     for (let i = newEntries.length - 1; i >= 0; i--) {
       const label = rollCaption(newEntries[i]);
       if (label) {
-        setDieRoll({ roll: newEntries[i].roll, label, key: prevLength + i });
+        setDieRoll({ roll: newEntries[i].roll, label, key: ++animationKeyRef.current });
         return;
       }
     }
-  }, [gameState?.actionLog?.length]);
+  }, [gameState?.actionLog]);
 
   // Session state — every game is a session now, no local hotseat mode.
   // sessionCode is restored from the URL/localStorage (see
@@ -394,6 +394,38 @@ function App() {
   // publish it" step against firing twice from two rapid snapshot events.
   const finalizingRef = useRef(false);
 
+  // Every change to the game goes through this queue (see saveQueue.js), and
+  // every version of the game to show, saved or still saving, comes back out
+  // of it through showView. One per session.
+  const saveQueueRef = useRef(null);
+  function showView(view) {
+    setGameState(view.state);
+    const reveal = view.dayEndReveal;
+    const revealKey = reveal ? `${reveal.day}|${reveal.season}` : null;
+    setDayEndReveal(reveal);
+    setDayEndPending(dismissedRevealKeyRef.current && dismissedRevealKeyRef.current === revealKey ? false : view.dayEndPending);
+    setPendingExchangesState(view.pendingExchanges);
+    setScreen(view.state.gameOver ? 'gameOver' : 'game');
+  }
+  function showSaveError(e, outran) {
+    setPendingPick(null);
+    setError(
+      outran
+        ? `Someone else acted first, so your last action didn't count: ${e.message}. Check the board and try again.`
+        : "Your last action may not have saved. Check your connection, then check the board before trying it again.",
+    );
+  }
+  useEffect(() => {
+    if (!sessionCode) return undefined;
+    const queue = createSaveQueue({
+      save: (id, intent) => remoteSession.saveChange(sessionCode, id, intent),
+      onView: showView,
+      onError: showSaveError,
+    });
+    saveQueueRef.current = queue;
+    return () => queue.close();
+  }, [sessionCode]);
+
   // Single source of truth for screen routing once a session exists: every
   // snapshot re-derives which screen to show from the doc plus whether
   // *this device* has claimed a seat yet (myPlayerId is local/per-device,
@@ -429,14 +461,7 @@ function App() {
       if (!myPlayerId) setMyPlayerId(savedSeat);
 
       if (doc.state) {
-        const synced = fromSyncedDoc(doc.state);
-        setGameState(synced);
-        const reveal = doc.dayEndReveal ?? null;
-        const revealKey = reveal ? `${reveal.day}|${reveal.season}` : null;
-        setDayEndReveal(reveal);
-        setDayEndPending(dismissedRevealKeyRef.current && dismissedRevealKeyRef.current === revealKey ? false : !!doc.dayEndPending);
-        setPendingExchangesState(doc.pendingExchanges ?? {});
-        setScreen(synced.gameOver ? 'gameOver' : 'game');
+        saveQueueRef.current.receive(viewFromDoc(doc));
         return;
       }
 
@@ -502,50 +527,55 @@ function App() {
       };
       const created = createGame(config);
       const { state, dayEnd } = advanceToNextActor(created);
-      remoteSession.pushState(sessionCode, state, dayEnd).catch((e) => setError(e.message));
+      // Never over the top of a game that already exists.
+      remoteSession
+        .saveChange(sessionCode, 'create', (view) => (view.state ? null : { state, dayEndPending: dayEnd }))
+        .catch((e) => setError(e.message));
     } catch (e) {
       setError(e.message);
       finalizingRef.current = false; // allow a retry if this was transient
     }
   }, [isHost, predators, dealtChickens, hostConfig, seats, chosenChicken, startingLocations, sessionCode, gameState]);
 
-  // Every path that can produce a new GameState routes through this so a
-  // gameOver result (win via a killing blow, loss via end-of-turn weather
-  // or a Fall day 8 rollover) always reaches the end screen. Pushes to
-  // Firestore; every device (including this one) then re-renders from
-  // whatever onSnapshot delivers back, so this local setGameState is just
-  // an optimistic preview, not the final word.
-  function applyStateUpdate(next, dayEnd = dayEndPending, reveal) {
-    setGameState(next);
-    if (next.gameOver) setScreen('gameOver');
-    remoteSession.pushState(sessionCode, next, dayEnd, reveal).catch((e) => setError(e.message));
-    return next;
-  }
-
-  function dispatch(action) {
+  // Every path that changes the game routes through this. `change` gets the
+  // current view and returns the parts that change; it runs again on the
+  // latest saved game when the save goes out, so it must work from the view
+  // it's handed. `gameState` inside one is only ever "what the player was
+  // looking at", for checking that their choice still means the same thing.
+  function submitChange(change) {
     try {
-      applyStateUpdate(applyAction(gameState, action));
+      saveQueueRef.current.submit(change);
       setError(null);
     } catch (e) {
       setError(e.message);
     }
   }
 
+  // Someone acting means the new day is under way, so a reveal still open on
+  // other devices closes. A day-end prompt that's waiting for its answer
+  // stays open: a card played from another seat doesn't answer it.
+  function withRevealClosed(view, state) {
+    return view.dayEndReveal && view.dayEndPending ? { state, dayEndPending: false } : { state };
+  }
+
+  function dispatch(action) {
+    submitChange((view) => {
+      assertSameChoice(gameState, view.state, action);
+      return withRevealClosed(view, applyAction(view.state, action));
+    });
+  }
+
   function handleEndTurn() {
     setPendingPick(null);
-    if (!isLastPlayerOfDay(gameState)) {
-      const { state, dayEnd } = advanceToNextActor(endTurn(gameState));
+    submitChange((view) => {
+      assertSameTurn(gameState, view.state);
       // Clear any lingering reveal the moment a new day-end opens — `step`
       // in TurnControls is derived from dayEndReveal, so a stale one here
       // would show yesterday's ledger instead of today's setup step.
-      applyStateUpdate(state, dayEnd, dayEnd ? null : undefined);
-      setDayEndPending(dayEnd);
-      if (dayEnd) setDayEndReveal(null);
-    } else {
-      setDayEndPending(true);
-      setDayEndReveal(null);
-      remoteSession.pushState(sessionCode, gameState, true, null).catch((e) => setError(e.message));
-    }
+      if (isLastPlayerOfDay(view.state)) return { dayEndPending: true, dayEndReveal: null };
+      const { state, dayEnd } = advanceToNextActor(endTurn(view.state));
+      return dayEnd ? { state, dayEndPending: true, dayEndReveal: null } : { state, dayEndPending: false };
+    });
   }
 
   // playtest-feedback.md 2026-09-14 "End Turn/Cancel": clicking End Turn as
@@ -553,28 +583,34 @@ function App() {
   // discard + Egg Exchange) with no way back — an accidental click there
   // stranded the player. Safe to just flip dayEndPending back off: unlike
   // handleDayEndSubmit, nothing about turn/action state was ever touched
-  // when it was set (see the `else` branch of handleEndTurn below), so
-  // canceling restores exactly the board the player was on, actions intact.
+  // when it was set (see handleEndTurn above), so canceling restores
+  // exactly the board the player was on, actions intact.
   function handleCancelDayEnd() {
-    setDayEndPending(false);
-    remoteSession.pushState(sessionCode, gameState, false).catch((e) => setError(e.message));
+    submitChange((view) => {
+      assertSameTurn(gameState, view.state);
+      return { dayEndPending: false };
+    });
   }
 
-  function handleDayEndSubmit({ discardSide, exchanges }) {
-    try {
-      const before = gameState;
+  function handleDayEndSubmit({ discardSide }) {
+    const mine = pendingExchanges[myPlayerId];
+    submitChange((view) => {
+      const before = view.state;
+      assertSameTurn(gameState, before);
+      assertSameGrub(gameState, before, discardSide);
+      // Everyone's amounts as saved right now, not as this device last saw
+      // them. My own may still be on its way there, so that one is local.
+      const amounts = mine === undefined ? view.pendingExchanges : { ...view.pendingExchanges, [myPlayerId]: mine };
+      const exchanges = before.players
+        .filter((p) => p.alive && amounts[p.id] > 0)
+        .map((p) => ({ playerId: p.id, amount: Math.min(amounts[p.id], p.eggs) }));
       let s = advanceDay(before, { discardSide, exchanges });
-      remoteSession.clearPendingExchanges(sessionCode).catch((e) => setError(e.message));
-      setPendingExchangesState({});
       if (s.gameOver) {
         // Fall day 7 — advanceDay ends the game before the exchange block
         // ever runs, so there's no reveal to show; the outcome dossier
         // takes over instead (README "Fall day 7 — no day-end screen worth
         // designing").
-        applyStateUpdate(s, false, null);
-        setDayEndPending(false);
-        setDayEndReveal(null);
-        return;
+        return { state: s, dayEndPending: false, dayEndReveal: null, pendingExchanges: {} };
       }
       const reveal = buildDayEndReveal(before, discardSide, exchanges, s);
       s = endTurn(s); // advanceDay doesn't reset currentPlayerIndex itself
@@ -583,13 +619,8 @@ function App() {
       // fresh day would itself immediately need another day-end prompt —
       // handleDismissDayEndReveal resolves that for real once the reveal
       // is dismissed, from whatever `state` looks like by then.
-      applyStateUpdate(state, true, reveal);
-      setDayEndPending(true);
-      setDayEndReveal(reveal);
-      setError(null);
-    } catch (e) {
-      setError(e.message);
-    }
+      return { state, dayEndPending: true, dayEndReveal: reveal, pendingExchanges: {} };
+    });
   }
 
   // Local-only dismissal (README "Dismissal"): the reveal is informational
@@ -619,12 +650,10 @@ function App() {
   }
 
   function handleUseExtraAction(playerId) {
-    try {
-      applyStateUpdate(useExtraActionToken(gameState, playerId));
-      setError(null);
-    } catch (e) {
-      setError(e.message);
-    }
+    submitChange((view) => {
+      assertSameTurn(gameState, view.state);
+      return withRevealClosed(view, useExtraActionToken(view.state, playerId));
+    });
   }
 
   // Host and Join both claim a seat as part of the same tap now — there's
@@ -700,7 +729,7 @@ function App() {
     setMyPlayerId(null);
     setGameState(null);
     setCombatQueue([]);
-    seenLogLengthRef.current = null;
+    seenLogRef.current = null;
     setDayEndPending(false);
     setPendingPick(null);
     setSoloFlow(false);
@@ -713,7 +742,7 @@ function App() {
 
   function handleUpdateHostConfig(partial) {
     const next = { ...hostConfig, ...partial };
-    setHostConfig(next); // optimistic, same pattern as applyStateUpdate below
+    setHostConfig(next); // optimistic, the snapshot confirms it
     remoteSession.updateHostConfig(sessionCode, next).catch((e) => setError(e.message));
   }
 

@@ -336,13 +336,10 @@ export function TurnControls({
   const step = dayEndReveal ? 'reveal' : 'setup';
   const header = computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges);
 
+  // The Egg Exchange amounts aren't passed along: app.js reads everyone's
+  // latest when the day is saved, in case one just changed.
   function submit() {
-    onSubmitDayEnd({
-      discardSide: effectiveSide,
-      exchanges: state.players
-        .filter((p) => p.alive && pendingExchanges[p.id] > 0)
-        .map((p) => ({ playerId: p.id, amount: pendingExchanges[p.id] })),
-    });
+    onSubmitDayEnd({ discardSide: effectiveSide });
   }
 
   const rows = exchangeApplies
