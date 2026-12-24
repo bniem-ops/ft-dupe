@@ -38,7 +38,8 @@ import { DieRoll } from './components/dieRoll.js';
 import { HowToPlay } from './components/howToPlay.js';
 import { CombatScene } from './components/combatScene.js';
 import { EffectsControls } from './components/effectsControls.js';
-import { splitCombat, outcomeSentence } from './combatSteps.js';
+import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
+import { actionSentence } from './actionSentences.js';
 import { useEffects } from './effects.js';
 
 const SEASON_ORDER = ['Spring', 'Summer', 'Fall'];
@@ -84,9 +85,8 @@ function clearStoredSessionCode() {
 
 // Turns a raw dispatched Action into a short log sentence — actionLog only
 // stores the action objects themselves (engine/src/types.ts), not text, so
-// this is purely a UI presentation concern. Falls back to a generic label
-// for the long tail of ability/loot actions rather than enumerating all of
-// them here.
+// this is purely a UI presentation concern. Played cards and the long tail
+// of ability/loot actions are worded in actionSentences.js.
 function formatLogEntry(action, playerNames) {
   const name = (id) => playerNames?.[id] ?? id;
   switch (action.type) {
@@ -107,10 +107,6 @@ function formatLogEntry(action, playerNames) {
       return html`${name(action.playerId)} ate ${action.amount} food.`;
     case 'drawCard':
       return html`${name(action.playerId)} drew a <b>Bonus Card</b>.`;
-    case 'playBonusCard':
-      return html`${name(action.playerId)} played a <b>Bonus Card</b>.`;
-    case 'useGrubReward':
-      return html`${name(action.playerId)} used a <b>Grub Reward</b>.`;
     case 'productionRoll': {
       const methodNote = action.method === 'rerolled' ? ' (rerolled via Deus Eggs Machina)' : action.method === 'adjusted' ? ' (adjusted via Strategem)' : '';
       return action.gained
@@ -141,12 +137,9 @@ function formatLogEntry(action, playerNames) {
           ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> — ${action.targetName} ${action.effectText}!`
           : html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s revive roll — it stays down.`;
       }
-      // The stored effect text is inconsistently self-quoted already (some
-      // are "4-6: heals 1 health", some aren't quoted at all) — shown bare,
-      // same as the dossier's own effect card, rather than double-quoting it.
       const kindLabel = action.kind === 'grubDefend' ? "defend roll" : "effect roll";
       return action.triggered
-        ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s ${kindLabel}${action.effectText ? html` — ${action.effectText}` : ''}`
+        ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s ${kindLabel}${action.effectText ? html` — ${cleanEffectText(action.effectText)}` : ''}`
         : html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s ${kindLabel} — no effect.`;
     }
     // Tornado's turn-start action-loss roll, Lightning Storm's turn-end
@@ -162,7 +155,7 @@ function formatLogEntry(action, playerNames) {
     case 'resolveProductionReveal':
       return null;
     default:
-      return html`${name(action.playerId)} — ${action.type}.`;
+      return actionSentence(action, name);
   }
 }
 
@@ -1076,6 +1069,7 @@ function App() {
         formatLogEntry=${formatLogEntry}
         onInspectTarget=${(targetType, targetId) => setInspectingTarget({ targetType, targetId })}
         onOpenPlayerSheet=${() => setMobilePlayerSheetOpen(true)}
+        onShowHowToPlay=${() => setShowHowToPlay(true)}
         actionBarFactory=${actionBar}
       />
       ${mobilePlayerSheetOpen &&

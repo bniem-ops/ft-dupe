@@ -2806,6 +2806,7 @@ input.entry-code-box:focus {
 
 .dossier-health-row .hearts {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
   margin: 0;
 }
@@ -3614,18 +3615,76 @@ input.entry-code-box:focus {
   font-size: 1.025cqw;
 }
 
-.board-slot .ref-text {
-  font-size: 0.768cqw;
-  -webkit-line-clamp: 1;
+/* Nothing on a board card is clamped: a Grub's reward is what a player reads
+   to decide whether to fight it, and it fits in full at this size. The
+   extra class outweighs the general `.game .ref-text` size below. */
+.board-slot .card-plate .ref-text {
+  font-size: max(1.05cqw, 9px);
+  line-height: 1.2;
+  -webkit-line-clamp: unset;
 }
 
-/* Grub reward text needs a bit more room than the 1-line clamp above (it's
-   what a player reads to decide whether to fight a Grub) — the extra
-   class-selector segment outweighs the plain .ref-text rule regardless of
-   source order. */
-.board-slot .grub-reward-text,
-.board-slot .card-effect-text {
-  -webkit-line-clamp: 2;
+/* Predator art is a 3:4 portrait with the animal's head in the upper half.
+   A near-square window biased upward keeps every head and most of the body
+   in view, whichever predator is dealt here. */
+.board-slot .kind-predator:not(.hidden) .card-plate-art {
+  flex: none;
+  aspect-ratio: 1.08;
+}
+.board-slot .kind-predator .card-plate-portrait-img {
+  object-position: 50% 30%;
+}
+.board-slot .kind-predator .card-plate-header {
+  white-space: nowrap;
+  font-size: 0.95cqw;
+}
+.board-slot .kind-predator .card-plate-name {
+  font-size: 1cqw;
+}
+.board-slot .kind-predator .health-bar {
+  margin: 0.3cqw 0;
+}
+
+.predator-rules {
+  display: none;
+}
+
+@media (hover: hover) {
+  .predator-slot:hover {
+    z-index: 20;
+  }
+  .predator-slot:hover .predator-rules {
+    display: block;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 230px;
+    padding: 11px 13px;
+    border-radius: 3px;
+    background: #f4ecd6;
+    border: 1.5px solid var(--gs-notebook-border);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    color: #3c2b1c;
+    font: 13px/1.35 var(--font-ui);
+    pointer-events: none;
+  }
+}
+.predator-rules.side-right {
+  left: calc(100% + 8px);
+}
+.predator-rules.side-left {
+  right: calc(100% + 8px);
+}
+.predator-rules-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+}
+.predator-rules-species {
+  font: italic 13px var(--font-flavor);
+  color: rgba(60, 43, 28, 0.75);
+}
+.predator-rules-line {
+  margin-top: 6px;
 }
 
 .card-plate-name {
@@ -5609,14 +5668,8 @@ input.entry-code-box:focus {
 }
 
 @media (max-width: 900px) {
-  .gs-topbar {
-    gap: 10px;
-    padding: 0 10px;
-    height: 50px;
-  }
-  .gs-title {
-    font-size: 13px;
-  }
+  /* The phone screen has its own top bar (.mobile-play-topbar). */
+  .gs-topbar,
   .gs-mid,
   .table-view-toggle {
     display: none;
@@ -5636,16 +5689,11 @@ input.entry-code-box:focus {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 0 12px;
+    gap: 7px;
+    padding: 0 10px;
     height: 46px;
     background: linear-gradient(180deg, var(--gs-wood-700), #38271b);
     border-bottom: 1px solid var(--gs-paper-edge);
-  }
-  .mobile-play-brand {
-    font-family: var(--font-display);
-    font-size: 11px;
-    color: #f4ecd6;
   }
   .mobile-play-season {
     font-family: var(--font-display);
@@ -5656,6 +5704,9 @@ input.entry-code-box:focus {
     color: #f4ecd6;
   }
   .mobile-play-day {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.2;
     font-size: 11px;
     color: var(--gs-parchment-dim);
   }
@@ -5674,7 +5725,7 @@ input.entry-code-box:focus {
     font-size: 10.5px;
   }
 
-  /* 7a: whole-board overview — plain dot markers, not the real card
+  /* 7a: whole-board overview — portraits with names, not the real card
      plates (board text under ~10px isn't legible at this scale). */
   .mobile-board-overview {
     flex: none;
@@ -5711,35 +5762,102 @@ input.entry-code-box:focus {
     border-style: dashed;
     border-color: rgba(201, 135, 63, 0.9);
   }
-  .mobile-board-token {
-    width: 17px;
-    height: 17px;
+  /* Everyone at a place, standing on its oval and stacking upward so the
+     lowest places never run off the bottom. Places near a side edge hang
+     their group from that edge instead of centering it. */
+  .mobile-board-group {
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .mobile-board-group.edge-left {
+    left: -6px;
+    transform: none;
+    align-items: flex-start;
+  }
+  .mobile-board-group.edge-right {
+    left: auto;
+    right: -6px;
+    transform: none;
+    align-items: flex-end;
+  }
+  .mobile-board-players {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    max-width: 160px;
+  }
+  .mobile-board-marker {
+    width: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .mobile-board-portrait {
+    position: relative;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    border: 1.5px solid #f0e3c4;
+    border: 2px solid #f0e3c4;
+    background: var(--gs-wood-700);
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 7px;
+    font-size: 10px;
     font-weight: 700;
     color: #f4ecd6;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
   }
-  .mobile-board-predator-badge {
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
+  .mobile-board-portrait img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mobile-board-label {
+    position: relative;
+    box-sizing: border-box;
+    max-width: 100%;
+    margin-top: -5px;
+    padding: 1px 3px;
+    border-radius: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 700 9px/1.25 var(--font-ui);
+    color: #fff;
+  }
+  .mobile-board-marker.predator {
+    width: 76px;
+  }
+  .mobile-board-marker.predator .mobile-board-portrait {
+    width: 38px;
+    height: 38px;
+    border-color: #d99a92;
     background: var(--gs-blood);
-    border: 1.5px solid #f7ddd8;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-display);
-    font-size: 6.5px;
-    color: #f7ddd8;
+  }
+  .mobile-board-marker.predator .mobile-board-portrait img {
+    object-position: 50% 30%;
+  }
+  .mobile-board-marker.predator .mobile-board-label {
+    background: var(--gs-blood);
+    white-space: normal;
+    text-align: center;
   }
   .mobile-board-hint {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
+    left: 10px;
+    top: 10px;
     padding: 7px 10px;
     border-radius: 3px;
     background: rgba(36, 26, 18, 0.9);
