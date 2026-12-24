@@ -156,6 +156,19 @@ function canonical(value) {
   );
 }
 
+// Names one attack in the log: what happened, and which one it is if the
+// same thing has happened before. The same attack gets the same name on a
+// later read of the log, even with other people's actions in between.
+export function attackId(log, outcome) {
+  const key = canonical(outcome);
+  let count = 0;
+  for (const entry of log) {
+    if (entry.type === 'combatOutcome' && canonical(entry) === key) count++;
+    if (entry === outcome) break;
+  }
+  return `${key}#${count}`;
+}
+
 // The entries of `log` that aren't in `seen`. Not just "whatever is past the
 // old length": when a save lands on top of someone else's, their entries
 // slot in ahead of ones this device has already played.

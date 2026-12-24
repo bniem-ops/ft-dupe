@@ -6,6 +6,7 @@ import {
   activeWeatherName,
   activeWeatherEffect,
   isLastDayOfPhase,
+  isPhaseBoundaryDay,
   isImmuneToWeather,
   getActiveChickenAbilities,
   seasonCardList,
@@ -190,15 +191,16 @@ function computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges) {
     eyebrow: `DAY ${state.day} BEGINS`,
     title: `Day ${state.day}`,
     subtitle: `${state.season} · Phase ${state.phase}`,
-    chip: 'WEATHER DRAWN',
+    chip: isPhaseBoundaryDay(state.day, state.season) ? 'WEATHER DRAWN' : null,
     rollover: false,
   };
 }
 
-function revealIntroLine(reveal) {
+function revealIntroLine(reveal, newCard) {
   if (reveal.seasonRolledOver) {
     return `${reveal.fromSeason} closes. The flock wakes into ${reveal.season} — and so do the things hunting it.`;
   }
+  if (!newCard) return `${reveal.toWeather ?? 'The weather'} holds over the flock for another day.`;
   return `${reveal.fromWeather ?? 'The old card'} lifts. ${reveal.toWeather ?? 'A new card'} settles over the flock for the rest of ${reveal.season}.`;
 }
 
@@ -242,7 +244,8 @@ function buildLedgerLines(reveal, playerNames) {
   return lines;
 }
 
-function WeatherCard({ state, dayEndReveal, flipped, onFlip }) {
+// The front of the active Weather Card. Shared with the weather scene.
+export function WeatherFace({ state }) {
   const season = state.season;
   const active = state.weather.active;
   const card = active ? seasonCardList(season.toLowerCase(), state.config.eggspansion)[active.cardIndex] : null;
@@ -250,25 +253,29 @@ function WeatherCard({ state, dayEndReveal, flipped, onFlip }) {
   const positive = effect?.positive ?? false;
   const range = PHASE_DAY_RANGES[state.phase] ?? '';
   return html`
+    <span class="dayend-card-inner">
+      <span class="dayend-card-season-band" style=${`background:${SEASON_COLORS[season] ?? 'var(--gs-ochre)'}`}>${season.toUpperCase()} · PHASE ${state.phase}</span>
+      <span class="dayend-card-body">
+        <span class="dayend-card-name">${card?.name ?? 'Unknown'}</span>
+        <span class=${`dayend-card-valence ${positive ? 'boon' : 'hazard'}`}>${positive ? 'BOON' : 'HAZARD'}</span>
+        <span class="dayend-card-effect">${card?.effect || 'No special effect.'}</span>
+        <span class="dayend-card-range">IN EFFECT FOR DAYS ${range}</span>
+      </span>
+    </span>
+  `;
+}
+
+function WeatherCard({ state, flipped, onFlip }) {
+  return html`
     <button type="button" class=${`dayend-weather-card ${flipped ? 'face-up' : 'face-down'}`} disabled=${flipped} onClick=${onFlip}>
       ${!flipped
         ? html`
             <span class="dayend-card-hatch"></span>
             <span class="dayend-card-back-text"
-              >${season.toUpperCase()}<br />WEATHER<br /><span class="dayend-card-qmark">?</span><br /><span class="dayend-card-prompt">TAP TO FLIP</span></span
+              >${state.season.toUpperCase()}<br />WEATHER<br /><span class="dayend-card-qmark">?</span><br /><span class="dayend-card-prompt">TAP TO FLIP</span></span
             >
           `
-        : html`
-            <span class="dayend-card-inner">
-              <span class="dayend-card-season-band" style=${`background:${SEASON_COLORS[season] ?? 'var(--gs-ochre)'}`}>${season.toUpperCase()} · PHASE ${state.phase}</span>
-              <span class="dayend-card-body">
-                <span class="dayend-card-name">${card?.name ?? 'Unknown'}</span>
-                <span class=${`dayend-card-valence ${positive ? 'boon' : 'hazard'}`}>${positive ? 'BOON' : 'HAZARD'}</span>
-                <span class="dayend-card-effect">${card?.effect || 'No special effect.'}</span>
-                <span class="dayend-card-range">IN EFFECT FOR DAYS ${range}</span>
-              </span>
-            </span>
-          `}
+        : html`<${WeatherFace} state=${state} />`}
     </button>
   `;
 }
@@ -283,6 +290,7 @@ export function TurnControls({
   onSetExchangeAmount,
   dayEndReveal,
   onDismissReveal,
+  onWeatherFlip,
 }) {
   const [discardSide, setDiscardSide] = useState('inside');
   const [flipped, setFlipped] = useState(false);
@@ -334,6 +342,13 @@ export function TurnControls({
   const snowAdHocAvailable = !exchangeApplies && !isFallDay7 && outgoingWeatherName === 'Snow' && state.phase === 3;
 
   const step = dayEndReveal ? 'reveal' : 'setup';
+  // A card is only drawn as a phase begins. On other days yesterday's is
+  // still in effect, so there's nothing to turn over.
+  const newCard = isPhaseBoundaryDay(state.day, state.season);
+  function flipWeather() {
+    setFlipped(true);
+    onWeatherFlip();
+  }
   const header = computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges);
 
   // The Egg Exchange amounts aren't passed along: app.js reads everyone's
@@ -468,11 +483,11 @@ export function TurnControls({
           : html`
               <div class="dossier-stack-body dayend-reveal-body">
                 <div class="dayend-reveal-card-col">
-                  <${WeatherCard} state=${state} dayEndReveal=${dayEndReveal} flipped=${flipped} onFlip=${() => setFlipped(true)} />
+                  <${WeatherCard} state=${state} flipped=${flipped || !newCard} onFlip=${flipWeather} />
                 </div>
                 <div class="dayend-ledger-col">
                   <span class="dossier-section-title">THE DAY TURNS OVER</span>
-                  <span class="dossier-flavor-text dayend-ledger-intro">${revealIntroLine(dayEndReveal)}</span>
+                  <span class="dossier-flavor-text dayend-ledger-intro">${revealIntroLine(dayEndReveal, newCard)}</span>
                   <div class="dayend-ledger">
                     ${buildLedgerLines(dayEndReveal, playerNames).map(
                       (l, i) => html`

@@ -24,7 +24,7 @@ import { SoloSetup } from './components/soloSetup.js';
 import { Lobby } from './components/lobby.js';
 import { ChickenDraft } from './components/chickenDraft.js';
 import { remoteSession, viewFromDoc } from './remoteSession.js';
-import { createSaveQueue, assertSameTurn, assertSameGrub, assertSameChoice, newLogEntries } from './saveQueue.js';
+import { createSaveQueue, assertSameTurn, assertSameGrub, assertSameChoice, newLogEntries, attackId } from './saveQueue.js';
 import { Board, playerColor } from './components/board.js';
 import { PlayerPanel, AvatarStrip } from './components/playerPanel.js';
 import { ActionBar } from './components/actionBar.js';
@@ -37,12 +37,18 @@ import { MobilePlayerSheet } from './components/mobilePlayerSheet.js';
 import { DieRoll } from './components/dieRoll.js';
 import { HowToPlay } from './components/howToPlay.js';
 import { CombatScene } from './components/combatScene.js';
+import { MomentScene } from './components/momentScene.js';
 import { FlockIntro } from './components/flockIntro.js';
 import { Loading, Village, BarnDoors, useBarnDoors, useMotion } from './components/opening.js';
 import { EffectsControls } from './components/effectsControls.js';
 import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
 import { actionSentence } from './actionSentences.js';
 import { useEffects } from './effects.js';
+import { findMoments, wasAway, endingText, turnId } from './moments.js';
+import { preload, upcomingArt } from './preload.js';
+import { chickenImagePath } from './chickenArt.js';
+import { predatorImagePath } from './predatorArt.js';
+import { monogram } from './cardVisuals.js';
 
 const SEASON_ORDER = ['Spring', 'Summer', 'Fall'];
 
@@ -313,33 +319,46 @@ function App() {
   // reconnect-after-refresh (which arrives with a whole backlog already in
   // it) doesn't replay every past roll's animation at once — only entries
   // added *after* that point count as "new."
-  const seenLogRef = useRef(null);
+  const seenStateRef = useRef(null);
   // Tells one roll or attack animation from the next.
   const animationKeyRef = useRef(0);
-  // Attacks waiting to play (or playing) in the full-screen combat scene,
-  // oldest first. Fed by the same "what's new in actionLog" check as the
-  // die, so it plays for everyone at the table, not just the attacker.
-  const [combatQueue, setCombatQueue] = useState([]);
+  // Full-screen scenes waiting to play (or playing), oldest first: attacks
+  // and big moments (moments.js). Fed by comparing each version of the game
+  // with the last one, so they play for everyone at the table, not just
+  // whoever acted.
+  const [sceneQueue, setSceneQueue] = useState([]);
+  // What has already played. An action whose save timed out is taken back,
+  // but may have landed after all and come back with the next update.
+  const playedRef = useRef(new Set());
+  function queueScenes(scenes) {
+    const fresh = scenes.filter((s) => !playedRef.current.has(s.id));
+    fresh.forEach((s) => playedRef.current.add(s.id));
+    if (fresh.length > 0) setSceneQueue((queue) => [...queue, ...fresh.map((s) => ({ ...s, key: ++animationKeyRef.current }))]);
+  }
   const { pace } = useEffects();
   // A layout effect, not a plain one: it runs before the browser paints, so
   // the finished board never flashes up ahead of the scene.
   useLayoutEffect(() => {
-    const log = gameState?.actionLog;
-    if (!log) return;
-    const seen = seenLogRef.current;
-    seenLogRef.current = log;
-    if (seen === null) return;
-    const allNew = newLogEntries(seen, log);
-    if (allNew.length === 0) return;
+    if (!gameState) return;
+    const before = seenStateRef.current;
+    seenStateRef.current = gameState;
+    if (before === null) return;
+    const allNew = before.actionLog === gameState.actionLog ? [] : newLogEntries(before.actionLog, gameState.actionLog);
     const { attacks, rest } = splitCombat(allNew);
-    const playScenes = pace !== 'off' && attacks.length > 0;
-    if (playScenes) {
-      const scenes = attacks.map((a) => ({ ...a, key: ++animationKeyRef.current }));
-      // One action makes at most two attacks. More than that means this
-      // device was away and is catching up: show only the latest.
-      setCombatQueue((queue) => (scenes.length > 2 ? scenes.slice(-1) : [...queue, ...scenes]));
+    if (pace !== 'off') {
+      const fights = attacks.map((a) => ({ ...a, kind: 'combat', id: `combat|${turnId(gameState)}|${attackId(gameState.actionLog, a.outcome)}` }));
+      const moments = findMoments(before, gameState);
+      // One action makes at most two attacks. More than that, or a whole day
+      // gone by, means this device was away and is catching up: show only
+      // the latest attack, and how the game ended if it did.
+      if (fights.length > 2 || wasAway(before, gameState)) {
+        setSceneQueue([]);
+        queueScenes([...fights.slice(-1), ...moments.filter((m) => m.kind === 'ending')]);
+      } else {
+        queueScenes([...fights, ...moments]);
+      }
     }
-    const newEntries = playScenes ? rest : allNew;
+    const newEntries = pace !== 'off' ? rest : allNew;
     // Last-in-first-shown: if one dispatch logged more than one roll (Fog's
     // dodge roll alongside the target's own effect roll), the later one is
     // what actually decided the outcome.
@@ -350,7 +369,10 @@ function App() {
         return;
       }
     }
-  }, [gameState?.actionLog]);
+  }, [gameState]);
+  useEffect(() => {
+    if (gameState && pace !== 'off') upcomingArt(gameState).forEach(preload);
+  }, [gameState]);
 
   // Session state — every game is a session now, no local hotseat mode.
   // sessionCode is restored from the URL/localStorage (see
@@ -407,6 +429,8 @@ function App() {
   }
   function showSaveError(e, outran) {
     setPendingPick(null);
+    // The action truly didn't happen, so doing it again deserves its scene.
+    if (outran) playedRef.current.clear();
     setError(
       outran
         ? `Someone else acted first, so your last action didn't count: ${e.message}. Check the board and try again.`
@@ -668,6 +692,12 @@ function App() {
     setDayEndPending(false);
   }
 
+  // Turning over the new Weather Card in the day-end panel. Each device
+  // flips its own.
+  function handleWeatherFlip() {
+    if (pace !== 'off') queueScenes([{ kind: 'weather', id: `weatherFlip|${gameState.season}|${gameState.day}`, state: gameState }]);
+  }
+
   // Optimistic-local + fire-and-forget sync, same pattern as everywhere
   // else here — each player only ever writes their own key (see
   // remoteSession.setPendingExchange), so there's nothing to race.
@@ -755,8 +785,9 @@ function App() {
     setStartingLocations({});
     setMyPlayerId(null);
     setGameState(null);
-    setCombatQueue([]);
-    seenLogRef.current = null;
+    setSceneQueue([]);
+    playedRef.current.clear();
+    seenStateRef.current = null;
     setDayEndPending(false);
     setPendingPick(null);
     setSoloFlow(false);
@@ -849,12 +880,27 @@ function App() {
     `;
   }
 
-  // The blow that ends the game gets to finish playing first.
-  if (screen === 'gameOver' && combatQueue.length === 0) {
+  // Whatever is playing right now, on top of everything else.
+  const nextScene = sceneQueue[0];
+  const scene = () => {
+    if (!nextScene || showFlockIntro) return null;
+    const onDone = () => setSceneQueue((queue) => queue.filter((s) => s !== nextScene));
+    return nextScene.kind === 'combat'
+      ? html`<${CombatScene} key=${nextScene.key} state=${gameState} outcome=${nextScene.outcome} rolls=${nextScene.rolls} playerNames=${playerNames} onDone=${onDone} />`
+      : html`<${MomentScene} key=${nextScene.key} moment=${nextScene} playerNames=${playerNames} fadesOut=${sceneQueue.length === 1} onDone=${onDone} />`;
+  };
+
+  // The blow that ends the game gets to finish playing first. The result
+  // waits behind the ending scene, which fades out onto it.
+  if (screen === 'gameOver' && (!nextScene || nextScene.kind === 'ending')) {
     const won = gameState.won;
     const predatorsDefeated = gameState.predators.filter((p) => p.defeated).length;
     const survivors = gameState.players.filter((p) => p.alive).length;
+    const poster = won
+      ? gameState.players.map((p) => ({ name: p.chickenName, art: chickenImagePath(p.chickenName, p.stage) }))
+      : gameState.predators.filter((p) => !p.defeated && p.revealed).map((p) => ({ name: p.name, art: predatorImagePath(p.name, p.stage) }));
     return html`
+      ${scene()}
       <div class="dossier-backdrop">
         <div class=${`dossier-panel kind-${won ? 'victory' : 'loss'}`}>
           <div class="dossier-header">
@@ -866,7 +912,13 @@ function App() {
           <div class="dossier-body">
             <div class="dossier-portrait-col">
               <div class="dossier-portrait-plate">
-                <div class="dossier-portrait-art"><span class="dossier-outcome-icon">${won ? '🏆' : '💀'}</span></div>
+                <div class="dossier-portrait-art outcome-poster">
+                  ${poster.length === 0 && html`<span class="dossier-outcome-icon">💀</span>`}
+                  ${poster.map(
+                    (p) => html`<span key=${p.name}><span class="monogram">${monogram(p.name)}</span>
+                      <img src=${p.art} alt=${p.name} onError=${(e) => { e.currentTarget.style.display = 'none'; }} /></span>`,
+                  )}
+                </div>
                 <div class="dossier-portrait-label">${won ? 'All Predators Defeated' : 'The Flock Has Fallen'}</div>
               </div>
               <div class="dossier-stat-row">
@@ -885,11 +937,7 @@ function App() {
               <div class="dossier-section">
                 <span class="dossier-section-title">${won ? 'RESULT' : 'CAUSE'}</span>
                 <div class="dossier-flavor-text">
-                  ${won
-                    ? 'All 4 Predators defeated before the 3rd season ended, with everyone alive.'
-                    : gameState.players.every((p) => !p.alive)
-                    ? 'The whole flock has fallen.'
-                    : 'The 3rd season ended before every Predator was defeated (or a downed player never made it back for their first turn).'}
+                  ${endingText(gameState)}
                 </div>
               </div>
 
@@ -993,16 +1041,7 @@ function App() {
   return html`
     <div class="game">
       ${showFlockIntro && html`<${FlockIntro} state=${gameState} playerNames=${playerNames} onDone=${() => setShowFlockIntro(false)} />`}
-      ${combatQueue.length > 0 &&
-      !showFlockIntro &&
-      html`<${CombatScene}
-        key=${combatQueue[0].key}
-        state=${gameState}
-        outcome=${combatQueue[0].outcome}
-        rolls=${combatQueue[0].rolls}
-        playerNames=${playerNames}
-        onDone=${() => setCombatQueue((queue) => queue.filter((c) => c !== combatQueue[0]))}
-      />`}
+      ${scene()}
       ${error && html`<div class="error-banner">${error}</div>`}
       ${dossierTargetId &&
       html`<${TargetDossier}
@@ -1030,6 +1069,7 @@ function App() {
         onSetExchangeAmount=${handleSetExchangeAmount}
         dayEndReveal=${dayEndReveal}
         onDismissReveal=${handleDismissDayEndReveal}
+        onWeatherFlip=${handleWeatherFlip}
       />`}
 
       <div class="gs-topbar">

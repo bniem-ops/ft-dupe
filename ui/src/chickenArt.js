@@ -36,6 +36,13 @@ export function chickenThumbPath(chickenName) {
   return art ? `assets/thumbs/chickens/${art.slug}-chick.jpg` : null;
 }
 
+// What this bird is called at this stage: Chick, then Cockerel or Pullet,
+// then Rooster or Hen.
+export function stageWord(chickenName, stage) {
+  const word = stage === 1 ? 'chick' : STAGE_WORD[stage][CHICKEN_ART[chickenName]?.sex ?? 'hen'];
+  return word[0].toUpperCase() + word.slice(1);
+}
+
 export const CHICKENS_WITH_ART = Object.keys(CHICKEN_ART);
 
 // Returns the board asset path for this chicken at this stage, or null if
