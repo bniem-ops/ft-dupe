@@ -156,7 +156,7 @@ function slotStyle(anchorKey) {
 // village/river/mountain composition across all three scans (only mood and
 // lighting change), so the BOARD_ANCHORS table above needs no per-tier
 // variant — just the image file swaps.
-function boardImageForDifficulty(difficulty) {
+export function boardImageForDifficulty(difficulty) {
   if (difficulty <= 3) return 'assets/boards/board-light.jpg';
   if (difficulty <= 6) return 'assets/boards/board-normal.jpg';
   return 'assets/boards/board-dark.jpg';

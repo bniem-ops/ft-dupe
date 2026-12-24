@@ -25,6 +25,7 @@ import {
   rollDie,
   CombatRollLogItem,
   CombatRollLogEntry,
+  CombatOutcomeLogEntry,
 } from './types.js';
 import { findPredator, loadGrubCards, parseIntField, parseHealthMultiplier } from './data.js';
 import { getPlayer, replacePlayer } from './helpers.js';
@@ -238,12 +239,24 @@ export function applyDamageAndMaybeDeath(player: PlayerState, damage: number): P
   return applyDeath(damaged);
 }
 
+// The figures only the resolve functions know. Filled in as they run, then
+// combined with a before/after comparison in resolveCombat to build the
+// CombatOutcomeLogEntry.
+interface CombatReport {
+  damageDealt: number;
+  targetHealed: number;
+  targetHealthAfter: number;
+  damageTaken: number;
+  attackerHealthAfter: number;
+}
+
 function resolvePredatorAttack(
   state: GameState,
   playerId: string,
   predatorName: string,
   attackStrength: number,
   effects: CombatStageResult,
+  report: CombatReport,
   mitigation?: { resource: 'bonusCards' | 'eggs'; amount: number },
   damageRedirect?: { toPlayerId: string; amount: number },
 ): GameState {
@@ -274,6 +287,9 @@ function resolvePredatorAttack(
   const newHealth = Math.max(0, predator.health - damageToPredator + (effects.predatorHealthDelta ?? 0));
   const cappedHealth = Math.min(predator.maxHealth, newHealth);
   const justDefeated = cappedHealth <= 0 && !predator.defeated;
+  report.damageDealt = damageToPredator;
+  report.targetHealthAfter = cappedHealth;
+  report.targetHealed = Math.max(0, cappedHealth - Math.max(0, predator.health - damageToPredator));
 
   let predators: PredatorState[] = state.predators.map((p) =>
     p.name === predatorName ? { ...p, health: cappedHealth, defeated: p.defeated || cappedHealth <= 0 } : p,
@@ -340,6 +356,8 @@ function resolvePredatorAttack(
       boardEggs = { ...boardEggs, [updatedPlayer.location]: (boardEggs[updatedPlayer.location] ?? 0) + 1 };
     }
   }
+  report.damageTaken = returnAttack;
+  report.attackerHealthAfter = updatedPlayer.health;
   if (effects.attackerFoodDelta) {
     updatedPlayer = { ...updatedPlayer, food: Math.max(0, updatedPlayer.food + effects.attackerFoodDelta) };
   }
@@ -567,6 +585,7 @@ function resolveGrubAttack(
   side: 'inside' | 'outside',
   attackStrength: number,
   effects: CombatStageResult,
+  report: CombatReport,
 ): GameState {
   const deckSide = state.grubDecks[side];
   const faceUp = deckSide.faceUp;
@@ -584,6 +603,11 @@ function resolveGrubAttack(
   let player = getPlayer(state.players, playerId);
   const attackerDamage = effects.dodged ? 0 : Math.max(0, (effects.returnAttackOverride ?? 0) - player.pendingIncomingDamageReduction);
   if (attackerDamage > 0) player = applyDamageAndMaybeDeath(player, attackerDamage);
+  report.damageDealt = damageToGrub;
+  report.targetHealthAfter = newHealth;
+  report.targetHealed = Math.max(0, newHealth - Math.max(0, faceUp.currentHealth - damageToGrub));
+  report.damageTaken = attackerDamage;
+  report.attackerHealthAfter = player.health;
 
   if (newHealth > 0) {
     return {
@@ -627,40 +651,85 @@ export function resolveCombat(
   const finalEffects = attacker.lootDrops.some((name) => PREDATOR_LOOT[name]?.neverMissesAttacks)
     ? { ...effects, predatorDodges: false }
     : effects;
+  const report: CombatReport = { damageDealt: 0, targetHealed: 0, targetHealthAfter: 0, damageTaken: 0, attackerHealthAfter: attacker.health };
   const resolved =
     targetType === 'predator'
-      ? resolvePredatorAttack(state, playerId, targetId, attackStrength, finalEffects, mitigation, damageRedirect)
-      : resolveGrubAttack(state, playerId, targetId as 'inside' | 'outside', attackStrength, finalEffects);
+      ? resolvePredatorAttack(state, playerId, targetId, attackStrength, finalEffects, report, mitigation, damageRedirect)
+      : resolveGrubAttack(state, playerId, targetId as 'inside' | 'outside', attackStrength, finalEffects, report);
   // Dice-roll transparency: surface every roll this attack made (a target
   // effect roll, Fog's dodge roll) as actionLog entries. The target's
   // display name is resolved from `state` (before this attack), not
   // `resolved` — a killing blow already redealt a fresh face-up Grub into
   // the same deck slot by now, which would otherwise misname the roll
   // after the fact.
-  const withRollLog = finalEffects.rollLog?.length
-    ? {
-        ...resolved,
-        actionLog: [
-          ...resolved.actionLog,
-          ...finalEffects.rollLog.map(
-            (item): CombatRollLogEntry => ({
-              type: 'combatRoll',
-              playerId,
-              targetType,
-              targetName:
-                targetType === 'predator'
-                  ? targetId
-                  : (loadGrubCards()[state.grubDecks[targetId as 'inside' | 'outside'].faceUp?.cardId ?? -1]?.name ?? 'Grub'),
-              ...item,
-            }),
-          ),
-        ],
-      }
-    : resolved;
+  const outcome = buildCombatOutcome(state, resolved, playerId, targetType, targetId, attackStrength, finalEffects, report);
+  const withRollLog: GameState = {
+    ...resolved,
+    actionLog: [
+      ...resolved.actionLog,
+      ...(finalEffects.rollLog ?? []).map(
+        (item): CombatRollLogEntry => ({
+          type: 'combatRoll',
+          playerId,
+          targetType,
+          targetName: outcome.targetName,
+          ...item,
+        }),
+      ),
+      outcome,
+    ],
+  };
   // "Not really a miss" (Cluck Norris): only meaningful once the attack
   // actually missed — `predatorDodges` on the *final* (post-Monocle) effects
   // is exactly that signal, for either target type.
   return finalEffects.predatorDodges ? applyNotReallyAMiss(withRollLog, playerId) : withRollLog;
+}
+
+function buildCombatOutcome(
+  before: GameState,
+  after: GameState,
+  playerId: string,
+  targetType: 'predator' | 'grub',
+  targetId: string,
+  strength: number,
+  effects: CombatStageResult,
+  report: CombatReport,
+): CombatOutcomeLogEntry {
+  const attacker = getPlayer(before.players, playerId);
+  const predator = targetType === 'predator' ? before.predators.find((p) => p.name === targetId)! : null;
+  const faceUp = predator ? null : before.grubDecks[targetId as 'inside' | 'outside'].faceUp!;
+  const grubCard = faceUp ? loadGrubCards()[faceUp.cardId] : null;
+  const defeated = report.targetHealthAfter <= 0;
+  const predatorAfter = after.predators.find((p) => p.name === predator?.name);
+  return {
+    type: 'combatOutcome',
+    playerId,
+    targetType,
+    targetName: predator?.name ?? grubCard?.name ?? 'Grub',
+    targetStage: predator?.stage ?? null,
+    strength,
+    missed: !!effects.predatorDodges,
+    dodged: !!effects.dodged,
+    damageDealt: report.damageDealt,
+    targetHealed: report.targetHealed,
+    targetHealthBefore: predator?.health ?? faceUp!.currentHealth,
+    targetHealthAfter: report.targetHealthAfter,
+    targetMaxHealth: predator?.maxHealth ?? parseIntField(grubCard?.health ?? null, 0),
+    damageTaken: report.damageTaken,
+    damageShielded: 0, // set by actions.ts's attack(), which owns the shield
+    attackerHealthBefore: attacker.health,
+    attackerHealthAfter: report.attackerHealthAfter,
+    attackerMaxHealth: attacker.maxHealth,
+    othersHurt: before.players
+      .filter((p) => p.id !== playerId && getPlayer(after.players, p.id).health < p.health)
+      .map((p) => {
+        const now = getPlayer(after.players, p.id);
+        return { playerId: p.id, damage: p.health - now.health, fell: p.alive && !now.alive };
+      }),
+    attackerFell: !getPlayer(after.players, playerId).alive,
+    defeated,
+    revivedWithHealth: defeated && predatorAfter && !predatorAfter.defeated ? predatorAfter.health : null,
+  };
 }
 
 // Cluck Norris' "Not really a miss": self clause draws a Bonus Card, the

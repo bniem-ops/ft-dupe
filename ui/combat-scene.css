@@ -1,0 +1,391 @@
+/* The full-screen combat scene (components/combatScene.js) and the
+   sound/speed buttons that control it. Colors and fonts come from the --gs-*
+   tokens in styles.css. Every duration is multiplied by --pace, which the
+   scene sets from the player's speed setting, so the CSS motion stays in
+   step with the timers in combatScene.js. */
+
+.fx-controls {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.fx-btn {
+  flex: none;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 3px;
+  background: rgba(240, 227, 196, 0.1);
+  border: 1px solid rgba(240, 227, 196, 0.25);
+  color: var(--gs-parchment);
+  font: 600 12px var(--font-ui);
+}
+
+.fx-btn:hover:not(:disabled) {
+  background: rgba(240, 227, 196, 0.2);
+}
+
+.combat-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 60; /* above every dossier and sheet in styles.css (max 46) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  overflow: hidden;
+  background: #17120d;
+  color: var(--gs-parchment);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cs-ground {
+  position: absolute;
+  inset: 0;
+  background-size: max(230vw, 290vh) auto;
+  opacity: 0.75;
+}
+
+.cs-ground::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(23, 18, 13, 0.15) 0%, rgba(23, 18, 13, 0.9) 85%);
+}
+
+.cs-topline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  z-index: 3;
+  cursor: default;
+}
+
+.cs-place {
+  flex: 1;
+  font: 400 13px var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.cs-stage {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(4px, 2vw, 28px);
+  width: 100%;
+  padding: 0 12px;
+}
+
+.cs-fighter {
+  position: relative;
+  flex: none;
+  width: clamp(124px, 35vw, 250px);
+}
+
+.cs-attacker {
+  --toward: 1;
+}
+
+.cs-target {
+  --toward: -1;
+}
+
+.cs-card {
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--gs-page-light);
+  border: 3px solid var(--gs-page-light);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55);
+  color: var(--gs-page-ink);
+  animation: cs-enter calc(420ms * var(--pace)) ease-out backwards;
+}
+
+.cs-art {
+  position: relative;
+  aspect-ratio: 896 / 1100;
+  max-height: 46vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gs-page-dark);
+}
+
+.cs-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+}
+
+.cs-plate {
+  padding: 7px 10px;
+  background: var(--gs-blood);
+  color: #f4ecd6;
+}
+
+.cs-name {
+  font: 400 clamp(13px, 3.6vw, 18px) / 1.15 var(--font-display);
+}
+
+.cs-detail {
+  margin-top: 2px;
+  font: 500 12px var(--font-ui);
+}
+
+.cs-health {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 7px 10px;
+  min-height: 34px;
+}
+
+.cs-health .hearts {
+  font-size: 16px;
+}
+
+.cs-health-number {
+  font: 700 13px var(--font-ui);
+}
+
+.cs-bar {
+  flex: 1;
+  min-width: 60px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--gs-page-dark);
+  overflow: hidden;
+}
+
+.cs-bar-fill {
+  height: 100%;
+  background: var(--gs-heart);
+  transition: width calc(260ms * var(--pace)) ease-out;
+}
+
+/* --- Middle: VS or the die --- */
+.cs-middle {
+  flex: none;
+  width: clamp(76px, 20vw, 130px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.cs-versus {
+  font: 400 24px var(--font-display);
+  text-shadow: 0 2px 8px #000;
+}
+
+.cs-die {
+  position: relative;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  width: 76px;
+  height: 76px;
+  padding: 11px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fffaf0, #e4d5b4);
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.55), inset 0 -4px 0 rgba(74, 61, 45, 0.2);
+}
+
+.cs-pip {
+  width: 13px;
+  height: 13px;
+  margin: auto;
+  border-radius: 50%;
+  background: #3b2c20;
+}
+
+.cs-die-chicken {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+  line-height: 1;
+}
+
+.cs-die-six {
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  font: 700 13px var(--font-ui);
+  color: #3b2c20;
+}
+
+.cs-die.is-tumbling {
+  animation: cs-tumble calc(850ms * var(--pace)) cubic-bezier(0.2, 0.6, 0.4, 1) both;
+}
+
+.cs-die.is-landed {
+  animation: cs-land calc(260ms * var(--pace)) ease-out;
+}
+
+.cs-die.is-triggered {
+  outline: 4px solid var(--gs-ochre);
+}
+
+/* --- Motion --- */
+.cs-fighter.is-lunging {
+  z-index: 2;
+  animation: cs-lunge calc(700ms * var(--pace)) ease-in-out;
+}
+
+.cs-fighter.is-hurt {
+  animation: cs-hurt calc(420ms * var(--pace)) ease-out;
+}
+
+.cs-fighter.is-hurt .cs-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--gs-heart);
+  animation: cs-flash calc(420ms * var(--pace)) ease-out forwards;
+}
+
+.cs-fighter.is-dodging {
+  animation: cs-dodge calc(700ms * var(--pace)) ease-in-out;
+}
+
+.cs-fighter .cs-card {
+  transition: transform calc(500ms * var(--pace)) ease-in, filter calc(500ms * var(--pace));
+}
+
+.cs-fighter.is-down .cs-card {
+  transform: translateY(18px) rotate(calc(var(--toward) * -9deg));
+  filter: grayscale(1) brightness(0.6);
+}
+
+.cs-stage.is-shaking {
+  animation: cs-shake calc(300ms * var(--pace)) linear;
+}
+
+.cs-pop {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  z-index: 3;
+  font: 400 clamp(38px, 11vw, 64px) / 1 var(--font-display);
+  white-space: nowrap;
+  color: #fff6e0;
+  -webkit-text-stroke: 7px #3b1512;
+  paint-order: stroke fill;
+  transform: translateX(-50%);
+  animation: cs-pop calc(640ms * var(--pace)) ease-out both;
+}
+
+.cs-pop.is-miss {
+  font-size: clamp(24px, 7vw, 40px);
+  -webkit-text-stroke-color: #38271b;
+}
+
+.cs-pop.is-heal {
+  -webkit-text-stroke-color: #2f4a26;
+}
+
+.cs-caption {
+  position: relative;
+  min-height: 84px;
+  max-width: 620px;
+  padding: 0 18px;
+  text-align: center;
+  text-shadow: 0 2px 8px #000;
+}
+
+.cs-caption-title {
+  font: 400 clamp(20px, 5.4vw, 30px) / 1.2 var(--font-display);
+}
+
+.cs-caption-text {
+  margin-top: 7px;
+  font: 400 17px / 1.35 var(--font-flavor);
+}
+
+@keyframes cs-enter {
+  from { opacity: 0; transform: translateX(calc(var(--toward) * -70px)); }
+}
+
+@keyframes cs-tumble {
+  0% { opacity: 0; transform: translateY(-150px) rotate(-420deg) scale(0.7); }
+  15% { opacity: 1; }
+  45% { transform: translateY(26px) rotate(-150deg); }
+  65% { transform: translateY(-30px) rotate(-60deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+
+@keyframes cs-land {
+  0% { transform: scale(1.22, 0.82); }
+  60% { transform: scale(0.95, 1.06); }
+}
+
+@keyframes cs-lunge {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(calc(var(--toward) * -22px)) rotate(calc(var(--toward) * -5deg)); }
+  47% { transform: translateX(calc(var(--toward) * min(24vw, 150px))) rotate(calc(var(--toward) * 8deg)) scale(1.05); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes cs-hurt {
+  0% { transform: translateX(calc(var(--toward) * -26px)) rotate(calc(var(--toward) * -5deg)); }
+  40% { transform: translateX(calc(var(--toward) * 9px)); }
+  70% { transform: translateX(calc(var(--toward) * -5px)); }
+}
+
+@keyframes cs-flash {
+  from { opacity: 0.75; }
+  to { opacity: 0; }
+}
+
+@keyframes cs-dodge {
+  35%, 60% { transform: translate(calc(var(--toward) * -30px), -26px) rotate(calc(var(--toward) * -7deg)); }
+}
+
+@keyframes cs-shake {
+  20% { transform: translate(-7px, 3px); }
+  40% { transform: translate(6px, -4px); }
+  60% { transform: translate(-4px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+
+@keyframes cs-pop {
+  0% { opacity: 0; transform: translate(-50%, 20px) scale(0.4); }
+  35% { opacity: 1; transform: translate(-50%, -14px) scale(1.25); }
+  100% { transform: translate(-50%, -8px) scale(1); }
+}
+
+/* Same steps and results, without the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .combat-scene *,
+  .combat-scene *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .cs-fighter.is-hurt .cs-art::after {
+    opacity: 0;
+  }
+}
+
+/* Phones have their own top bar with these buttons. */
+@media (max-width: 900px) {
+  .gs-topbar .fx-controls {
+    display: none;
+  }
+}
