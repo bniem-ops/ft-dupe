@@ -1,8 +1,9 @@
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
 import { loadGrubCards, activeWeatherName, getOwnAndBorrowedAbilities, OUTSIDE_LOCATIONS } from '../engine.js';
+import { useShownPlayer } from '../shownCounts.js';
 import { monogram } from '../cardVisuals.js';
-import { Board, playerColor, BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardZoomFrame, boardImageForDifficulty } from './board.js';
+import { Board, WalkingGround, playerColor, BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardZoomFrame, boardImageForDifficulty } from './board.js';
 import { healCap, eatCap } from './actionBar.js';
 import { ProductionReveal } from './productionReveal.js';
 import { PlayerPanel } from './playerPanel.js';
@@ -55,9 +56,9 @@ const hideBrokenImage = (e) => { e.currentTarget.style.display = 'none'; };
 
 // A portrait with a name strip: a player (strip in their colour) or a
 // predator. Initials show through if the art is missing.
-function MapMarker({ name, initials, art, color, kind }) {
+function MapMarker({ name, initials, art, color, kind, spot }) {
   return html`
-    <span class=${`mobile-board-marker ${kind}`}>
+    <span class=${`mobile-board-marker ${kind}`} data-spot=${spot}>
       <span class="mobile-board-portrait" style=${color ? { borderColor: color } : undefined}>
         ${initials}
         ${art && html`<img src=${art} alt="" onError=${hideBrokenImage} />`}
@@ -72,9 +73,19 @@ function edgeClass(anchor) {
   return anchor.x > 75 ? 'edge-right' : '';
 }
 
+// The decks are only painted on this small map, but cards still fly to and
+// from them.
+const PAINTED_SPOTS = {
+  bonusDeck: 'bonusDeck',
+  bonusDiscard: 'bonusDiscard',
+  grubDiscard: 'grubDiscard',
+  'grub:inside': 'grubsInside',
+  'grub:outside': 'grubsOutside',
+};
+
 function MobileBoardOverview({ state, playerNames, hereLocation, focusMoveTarget, onTapLocation }) {
   return html`
-    <div class="mobile-board-overview">
+    <div class="mobile-board-overview" data-spot="board">
       <img class="mobile-board-img" src=${boardImageForDifficulty(state.config.difficulty)} alt="Flock Together board" />
       <div class="mobile-board-scrim"></div>
       ${ALL_LOCATIONS.map((loc) => {
@@ -86,11 +97,12 @@ function MobileBoardOverview({ state, playerNames, hereLocation, focusMoveTarget
             key=${loc}
             class=${`mobile-board-dot ${hereLocation === loc ? 'is-here' : ''} ${focusMoveTarget ? 'is-target' : ''}`}
             style=${{ left: `${anchor.x}%`, top: `${anchor.y}%`, width: `${anchor.w}%`, height: `${anchor.h}%` }}
+            data-spot=${`place:${loc}`}
             onClick=${() => onTapLocation(loc)}
           >
             <div class=${`mobile-board-group ${edgeClass(anchor)}`}>
               ${predator &&
-              html`<${MapMarker} kind="predator" name=${predator.name} initials=${monogram(predator.name)} art=${predatorImagePath(predator.name, predator.stage)} />`}
+              html`<${MapMarker} kind="predator" spot=${`foe:${predator.name}`} name=${predator.name} initials=${monogram(predator.name)} art=${predatorImagePath(predator.name, predator.stage)} />`}
               ${here.length > 0 &&
               html`<div class="mobile-board-players">
                 ${here.map((p) => {
@@ -98,6 +110,7 @@ function MobileBoardOverview({ state, playerNames, hereLocation, focusMoveTarget
                   return html`<${MapMarker}
                     key=${p.id}
                     kind="player"
+                    spot=${`chicken:${p.id}`}
                     name=${name}
                     initials=${name.slice(0, 2)}
                     art=${chickenImagePath(p.chickenName, p.stage)}
@@ -109,6 +122,10 @@ function MobileBoardOverview({ state, playerNames, hereLocation, focusMoveTarget
           </div>
         `;
       })}
+      ${Object.entries(PAINTED_SPOTS).map(
+        ([spot, key]) => html`<span key=${spot} class="painted-spot" data-spot=${spot} style=${{ left: `${BOARD_ANCHORS[key].x}%`, top: `${BOARD_ANCHORS[key].y}%` }}></span>`,
+      )}
+      <${WalkingGround} />
       <div class="mobile-board-hint">⊕ Tap a place to zoom</div>
     </div>
   `;
@@ -147,6 +164,7 @@ export function MobilePlay({
   const [logOpen, setLogOpen] = useState(false);
   const [broodTarget, setBroodTarget] = useState('');
 
+  const shown = useShownPlayer(myPlayer);
   const canAct = myPlayerId == null || myPlayerId === currentPlayer.id;
   const noActions = state.actionsRemainingThisTurn <= 0 || !canAct;
   const deadPlayers = state.players.filter((p) => !p.alive);
@@ -314,13 +332,13 @@ export function MobilePlay({
           <span class="mobile-play-strip-stage">Stage ${myPlayer.stage}</span>
         </div>
         <div class="mobile-play-strip-stats">
-          <span class="ref-text">❤ ${myPlayer.health}/${myPlayer.maxHealth}</span>
-          <span class="ref-text">🌾 ${myPlayer.food}</span>
-          <span class="ref-text">🥚 ${myPlayer.eggs}</span>
-          <span class="ref-text">MEAL ${myPlayer.mealCounter}</span>
+          <span class="ref-text" data-spot=${`hearts:${myPlayer.id}`}>❤ ${shown.health}/${myPlayer.maxHealth}</span>
+          <span class="ref-text" data-spot=${`food:${myPlayer.id}`}>🌾 ${shown.food}</span>
+          <span class="ref-text" data-spot=${`eggs:${myPlayer.id}`}>🥚 ${shown.eggs}</span>
+          <span class="ref-text" data-spot=${`meals:${myPlayer.id}`}>MEAL ${myPlayer.mealCounter}</span>
         </div>
       </div>
-      <button type="button" class="mobile-play-strip-expand" onClick=${onOpenPlayerSheet}>▴</button>
+      <button type="button" class="mobile-play-strip-expand" data-spot=${`hand:${myPlayer.id}`} onClick=${onOpenPlayerSheet}>▴</button>
     </div>
   `;
 

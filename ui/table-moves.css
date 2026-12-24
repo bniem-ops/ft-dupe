@@ -1,0 +1,258 @@
+/* Pieces moving on the table (tableMoves.js), and the bowl and nest they
+   move between. Everything here is drawn over the board and lets taps
+   through. Flight paths are in tableMoves.js; this is only what things look
+   like. */
+.table-moves {
+  position: fixed;
+  inset: 0;
+  z-index: 50; /* above the sheets in styles.css, below the full-screen scenes (60) */
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.grain {
+  display: block;
+  width: 11px;
+  height: 14px;
+  border-radius: 50% 50% 46% 46% / 72% 72% 34% 34%;
+  background: radial-gradient(circle at 36% 38%, #fff3b8 0 12%, #f0b93a 42%, #b06f16 96%);
+  box-shadow: 0 1px 2px rgba(20, 13, 6, 0.5);
+}
+
+.piece.is-grain .grain {
+  width: 17px;
+  height: 21px;
+  box-shadow: 0 3px 6px rgba(20, 13, 6, 0.5);
+}
+
+.piece.is-egg {
+  width: 30px;
+  color: #f3e6cb;
+  filter: drop-shadow(0 4px 5px rgba(20, 13, 6, 0.5));
+}
+
+.piece.is-egg svg {
+  display: block;
+  width: 100%;
+}
+
+.piece.is-pop {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(24, 16, 8, 0.86);
+  font: 15px var(--font-display);
+  color: #f4ecd6;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.piece.is-pop.is-bad {
+  color: #ff9d92;
+}
+
+/* --- Cards on the move --- */
+.piece.is-card {
+  width: 74px;
+  height: 100px;
+  perspective: 500px;
+}
+
+.piece-card {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.piece.is-face-up .piece-card {
+  transform: rotateY(180deg);
+}
+
+.piece-back,
+.piece-front,
+.piece.is-grub-back {
+  box-sizing: border-box;
+  border: 2px solid #f0e3c4;
+  border-radius: 5px;
+  box-shadow: 0 8px 16px rgba(20, 13, 6, 0.5);
+}
+
+.piece-back,
+.piece-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.piece-back,
+.piece.is-grub-back {
+  background:
+    radial-gradient(circle, rgba(240, 227, 196, 0.32) 0 22%, transparent 23%),
+    repeating-linear-gradient(45deg, rgba(240, 227, 196, 0.13) 0 3px, transparent 3px 9px),
+    var(--card-color);
+}
+
+.piece-front {
+  transform: rotateY(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.12), transparent 60%), var(--card-color);
+  color: #f4ecd6;
+  text-align: center;
+}
+
+.piece-front img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.piece-front span {
+  position: relative;
+  padding: 4px 5px;
+  font: 10px/1.2 var(--font-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.piece.is-wordy.kind-bonus .piece-front span {
+  font-size: 7.6px;
+}
+
+.piece-front img + span {
+  align-self: flex-end;
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(20, 40, 47, 0.88);
+  font-size: 8.5px;
+}
+
+.piece.is-card.kind-bonus {
+  --card-color: #2b3350;
+}
+
+.piece.is-card.kind-grub,
+.piece.is-grub-back {
+  --card-color: #20404a;
+}
+
+.piece.is-grub-back {
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+/* --- Tokens on the move --- */
+.walking-ground {
+  position: absolute;
+  inset: 0;
+  z-index: 15; /* over every card on the board */
+  pointer-events: none;
+}
+
+.walking-ground > .is-walking {
+  position: absolute;
+  left: 0;
+  top: 0;
+  filter: drop-shadow(0 6px 6px rgba(20, 13, 6, 0.45));
+  transform-origin: 50% 100%;
+}
+
+.painted-spot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+
+/* --- The everyday die --- */
+.table-die {
+  position: absolute;
+  top: 78px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.table-die-label {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(20, 13, 6, 0.86);
+  border: 1px solid rgba(240, 227, 196, 0.35);
+  font: 600 13px var(--font-ui);
+  color: #f0e3c4;
+  white-space: nowrap;
+}
+
+.table-die-label b {
+  margin-right: 4px;
+  color: var(--gs-ochre);
+}
+
+/* --- What you have: a bowl of grain, a nest of eggs --- */
+.rail-store {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 58px;
+  height: 27px;
+  padding-bottom: 6px;
+  box-sizing: border-box;
+}
+
+.rail-store .egg {
+  width: 14px;
+  margin: 0 -2px;
+}
+
+.rail-store .grain {
+  margin: 0 -1px;
+}
+
+.rail-store > :nth-child(even):not(.rail-store-front) {
+  margin-bottom: 4px;
+}
+
+.rail-store-front {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 13px;
+  border-radius: 4px 4px 50% 50% / 3px 3px 100% 100%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.rail-store.is-eggs .rail-store-front {
+  background:
+    repeating-linear-gradient(17deg, rgba(74, 44, 18, 0.55) 0 1.5px, transparent 1.5px 5px),
+    repeating-linear-gradient(-21deg, rgba(255, 232, 170, 0.5) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, #c99a4d, #7d5524);
+}
+
+.rail-store.is-food .rail-store-front {
+  background: linear-gradient(180deg, #b8653f, #7a3a22);
+}
+
+@media (max-width: 900px) {
+  .table-die {
+    top: 64px;
+  }
+  .table-die .cs-die {
+    transform-origin: 50% 0;
+    scale: 0.8;
+    margin-bottom: -12px;
+  }
+}

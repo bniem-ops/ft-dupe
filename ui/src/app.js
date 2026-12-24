@@ -34,7 +34,7 @@ import { TargetDossier } from './components/targetDossier.js';
 import { ForesightPicker } from './components/foresightPicker.js';
 import { MobilePlay } from './components/mobilePlay.js';
 import { MobilePlayerSheet } from './components/mobilePlayerSheet.js';
-import { DieRoll } from './components/dieRoll.js';
+import { TableMoves } from './components/tableMoves.js';
 import { HowToPlay } from './components/howToPlay.js';
 import { CombatScene } from './components/combatScene.js';
 import { MomentScene } from './components/momentScene.js';
@@ -42,6 +42,8 @@ import { FlockIntro } from './components/flockIntro.js';
 import { Loading, Village, BarnDoors, useBarnDoors, useMotion } from './components/opening.js';
 import { EffectsControls } from './components/effectsControls.js';
 import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
+import { readStep, findSmallMoves, pendingGains } from './smallMoves.js';
+import { hold, releaseAll } from './shownCounts.js';
 import { actionSentence } from './actionSentences.js';
 import { useEffects } from './effects.js';
 import { findMoments, wasAway, endingText, turnId } from './moments.js';
@@ -52,19 +54,6 @@ import { monogram } from './cardVisuals.js';
 
 const SEASON_ORDER = ['Spring', 'Summer', 'Fall'];
 
-// A short caption for the on-board die animation — null for any actionLog
-// entry that isn't a roll (most of them), which the caller uses to skip
-// non-roll entries entirely.
-function rollCaption(entry) {
-  if (entry.type === 'productionRoll') return 'Production';
-  if (entry.type === 'weatherRoll') return entry.cardName;
-  if (entry.type === 'combatRoll') {
-    if (entry.kind === 'fogDodge') return 'Fog';
-    if (entry.kind === 'evasion') return 'Evasion';
-    return entry.targetName;
-  }
-  return null;
-}
 const SESSION_STORAGE_KEY = 'flockSessionCode';
 // How long a refresh waits to hear about its saved game before offering the
 // entry screen instead. If the answer turns up later it still takes over.
@@ -309,12 +298,10 @@ function App() {
   // state machine. { targetType: 'predator'|'grub', targetId } | null.
   const [inspectingTarget, setInspectingTarget] = useState(null);
 
-  // The on-board die animation (DieRoll) for the most recent roll — purely
-  // presentational, driven by watching actionLog grow rather than by the
-  // dispatch call sites themselves, so it fires the same way for rolls
-  // made on another device too (multiplayer sync). `key` forces a fresh
-  // mount (restarting the CSS animation) even if the roll value repeats.
-  const [dieRoll, setDieRoll] = useState(null);
+  // Pieces to move on the table (smallMoves.js), oldest first. They play in
+  // place on the board, over the top of whatever the player does next, and
+  // wait only while something is covering the board.
+  const [moveBatches, setMoveBatches] = useState([]);
   // null until the first real actionLog is seen, so a fresh page load or a
   // reconnect-after-refresh (which arrives with a whole backlog already in
   // it) doesn't replay every past roll's animation at once — only entries
@@ -344,7 +331,7 @@ function App() {
     seenStateRef.current = gameState;
     if (before === null) return;
     const allNew = before.actionLog === gameState.actionLog ? [] : newLogEntries(before.actionLog, gameState.actionLog);
-    const { attacks, rest } = splitCombat(allNew);
+    const { attacks } = splitCombat(allNew);
     if (pace !== 'off') {
       const fights = attacks.map((a) => ({ ...a, kind: 'combat', id: `combat|${turnId(gameState)}|${attackId(gameState.actionLog, a.outcome)}` }));
       const moments = findMoments(before, gameState);
@@ -358,16 +345,14 @@ function App() {
         queueScenes([...fights, ...moments]);
       }
     }
-    const newEntries = pace !== 'off' ? rest : allNew;
-    // Last-in-first-shown: if one dispatch logged more than one roll (Fog's
-    // dodge roll alongside the target's own effect roll), the later one is
-    // what actually decided the outcome.
-    for (let i = newEntries.length - 1; i >= 0; i--) {
-      const label = rollCaption(newEntries[i]);
-      if (label) {
-        setDieRoll({ roll: newEntries[i].roll, label, key: ++animationKeyRef.current });
-        return;
-      }
+    const step = readStep(before, gameState, playedRef.current);
+    if (step?.reset) {
+      setMoveBatches([]);
+      releaseAll();
+    } else if (step) {
+      const moves = findSmallMoves(before, gameState, step, { showCombatRolls: pace === 'off' });
+      pendingGains(moves).forEach((gain) => hold(...gain));
+      if (moves.length > 0) setMoveBatches((queue) => [...queue, { key: ++animationKeyRef.current, moves }]);
     }
   }, [gameState]);
   useEffect(() => {
@@ -786,6 +771,8 @@ function App() {
     setMyPlayerId(null);
     setGameState(null);
     setSceneQueue([]);
+    setMoveBatches([]);
+    releaseAll();
     playedRef.current.clear();
     seenStateRef.current = null;
     setDayEndPending(false);
@@ -1042,6 +1029,13 @@ function App() {
     <div class="game">
       ${showFlockIntro && html`<${FlockIntro} state=${gameState} playerNames=${playerNames} onDone=${() => setShowFlockIntro(false)} />`}
       ${scene()}
+      <${TableMoves}
+        batches=${moveBatches}
+        waiting=${!!nextScene || showFlockIntro || dayEndPending}
+        state=${gameState}
+        myPlayerId=${myPlayer.id}
+        onDone=${(batch) => setMoveBatches((queue) => queue.filter((b) => b !== batch))}
+      />
       ${error && html`<div class="error-banner">${error}</div>`}
       ${dossierTargetId &&
       html`<${TargetDossier}
@@ -1106,7 +1100,6 @@ function App() {
       <div class="gs-mid">
         ${!tableView && html`<div class="gs-side-panel">${sidebarPanel()}</div>`}
         <div class="gs-board">
-          ${dieRoll && html`<${DieRoll} key=${dieRoll.key} roll=${dieRoll.roll} label=${dieRoll.label} />`}
           <${Board}
             state=${gameState}
             dispatch=${dispatch}
