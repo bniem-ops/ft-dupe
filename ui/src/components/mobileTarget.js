@@ -3,64 +3,10 @@
 // Also the "pick a target" screen for cards and loot that hit something.
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
-import { activeWeatherEffect, activeWeatherName, findPredator, maxAttackStrengthFor, attackCostFor, getOwnAndBorrowedAbilities, getActiveChickenAbilities, parseIntField, PREDATOR_LOOT } from '../engine.js';
-import { isSheltered } from '../dayEnd.js';
-import { predatorImagePath } from '../predatorArt.js';
-import { grubImagePath } from '../grubArt.js';
-import { cleanEffectText } from '../combatSteps.js';
-import { splitLoot } from '../moments.js';
-import { Icon, Art, Health, Screen, Chips, upTo, faceUpGrub } from './mobileParts.js';
-
-// The weather keeping this player from fighting Grubs (Pollen), or null.
-export function grubTruce(state, player) {
-  const blocked = activeWeatherEffect(state, player.id)?.blocksGrubAttacks && !isSheltered(state, player, player.id);
-  return blocked ? activeWeatherName(state, player.id) : null;
-}
-
-// The same few facts about either kind of target, or null if it's gone.
-export function readTarget(state, type, id) {
-  if (type === 'predator') {
-    const predator = state.predators.find((p) => p.name === id);
-    if (!predator) return null;
-    const data = findPredator(predator.name);
-    const stage = data.stages.find((s) => s.stage === predator.stage);
-    const loot = splitLoot(data.lootDrop);
-    return {
-      name: predator.name,
-      kind: `${predator.isBoss ? 'The boss. ' : ''}${data.species}, ${predator.location}`,
-      art: predatorImagePath(predator.name, predator.stage),
-      health: predator.health,
-      maxHealth: predator.maxHealth,
-      bite: Math.max(0, parseIntField(stage?.returnAttack ?? null, 0) - predator.returnAttackReductionToday),
-      effect: stage?.effect ? cleanEffectText(stage.effect) : null,
-      reward: loot.text ? `${loot.name}: ${loot.text}` : loot.name,
-      closed: predator.cannotBeAttackedToday,
-    };
-  }
-  const card = faceUpGrub(state.grubDecks[id]);
-  if (!card) return null;
-  return {
-    name: card.name,
-    kind: id === 'inside' ? 'Grub in the Coop' : 'Grub outside',
-    art: grubImagePath(card.name),
-    health: state.grubDecks[id].faceUp.currentHealth,
-    maxHealth: parseIntField(card.health, 0),
-    bite: null,
-    effect: card.effect,
-    reward: card.reward,
-    closed: false,
-  };
-}
-
-// What a Predator's return attack will cost this player, before its effect
-// roll changes anything: the printed number less what they already have
-// against it. It lands even when the Predator is beaten by the same blow.
-function biteOn(player, target) {
-  if ((player.pendingDodgeNextAttack || player.pendingReflectReturnAttack) && target.name !== 'Owl Coopone') return 0;
-  const passive = getActiveChickenAbilities(player.chickenName, player.stage).reduce((sum, a) => sum + (a.returnAttackReduction ?? 0), 0);
-  const loot = player.lootDrops.reduce((sum, name) => sum + (PREDATOR_LOOT[name]?.returnAttackReduction ?? 0), 0);
-  return Math.max(0, target.bite - passive - loot - player.pendingIncomingDamageReduction);
-}
+import { maxAttackStrengthFor, attackCostFor, getOwnAndBorrowedAbilities } from '../engine.js';
+import { grubTruce } from '../rules.js';
+import { biteOn, readTarget, startingStrength } from '../targets.js';
+import { Icon, Art, Health, Screen, Chips, upTo } from './mobileParts.js';
 
 function AttackControls({ state, dispatch, playerId, playerNames, targetType, targetId, target, onStrength, strength, onDone }) {
   const [companionId, setCompanionId] = useState('');
@@ -130,14 +76,7 @@ function AttackControls({ state, dispatch, playerId, playerNames, targetType, ta
 export function MobileTarget({ state, dispatch, pendingPick, myPlayerId, playerNames, targetType, targetId, committing, onClose }) {
   const target = readTarget(state, targetType, targetId);
   const canAct = committing && (myPlayerId == null || myPlayerId === pendingPick.playerId);
-  const [strength, setStrength] = useState(() => {
-    if (!canAct || !target || target.health <= 0) return 0;
-    const player = state.players.find((p) => p.id === pendingPick.playerId);
-    const { maxAttackStrength } = maxAttackStrengthFor(state, player.id);
-    const most = Math.min(maxAttackStrength, target.health);
-    for (let n = most; n > 1; n--) if (attackCostFor(state, player.id, n) <= player.food) return n;
-    return 1;
-  });
+  const [strength, setStrength] = useState(() => (canAct && target ? startingStrength(state, pendingPick.playerId, target) : 0));
   if (!target) return null;
 
   return html`

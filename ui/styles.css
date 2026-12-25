@@ -305,21 +305,6 @@ fieldset {
   gap: 0.8em;
 }
 
-.player-panel {
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 0.8em;
-}
-
-.player-panel.current {
-  outline: 3px solid var(--accent);
-}
-
-.player-panel.dead {
-  opacity: 0.5;
-}
-
 .hearts {
   margin: 0.3em 0;
 }
@@ -338,18 +323,6 @@ fieldset {
 .heart.empty {
   color: #ccc;
 }
-
-.stats-row {
-  display: flex;
-  gap: 0.8em;
-  margin: 0.4em 0;
-}
-
-.meal-counter, .extra-action {
-  font-size: 0.9em;
-  margin: 0.2em 0;
-}
-
 details {
   margin-top: 0.4em;
 }
@@ -1822,109 +1795,25 @@ input.entry-code-box:focus {
   overflow: hidden;
 }
 
-.game .error-banner {
-  margin: 0.5em 0.8em;
-  flex: none;
-  /* Above .dossier-backdrop, or a failed day-end would look like nothing happened. */
-  position: relative;
-  z-index: 41;
-}
-
 /* --- Top bar --- */
 
 .gs-topbar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 0 18px;
-  height: 56px;
+  gap: 14px;
+  padding: 0 14px;
+  height: 64px;
   background: linear-gradient(180deg, var(--gs-wood-700), var(--gs-wood-800));
   border-bottom: 2px solid var(--gs-wood-500);
 }
 
 .gs-title {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 15px;
   letter-spacing: 0.02em;
   color: #f0e3c4;
   white-space: nowrap;
-}
-
-.gs-divider {
-  width: 1px;
-  height: 26px;
-  background: rgba(240, 227, 196, 0.15);
-  flex: none;
-}
-
-.gs-season {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.gs-season-label {
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  color: var(--gs-parchment-dim);
-}
-
-.season-pills {
-  display: flex;
-  gap: 4px;
-}
-
-.season-pill {
-  font-family: var(--font-display);
-  font-size: 11.5px;
-  padding: 5px 11px;
-  border-radius: 3px;
-  background: rgba(240, 227, 196, 0.09);
-  color: rgba(240, 227, 196, 0.4);
-}
-
-.season-pill.active {
-  background: var(--gs-field);
-  color: #f4ecd6;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
-}
-
-.gs-day {
-  font-size: 10.5px;
-  color: var(--gs-parchment-dim);
-  white-space: nowrap;
-}
-
-.gs-turnorder {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.turn-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(0, 0, 0, 0.3);
-  opacity: 0.7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: rgba(0, 0, 0, 0.6);
-  flex: none;
-}
-
-.turn-avatar.active {
-  opacity: 1;
-  border-color: var(--gs-ochre);
-  box-shadow: 0 0 0 2px rgba(201, 135, 63, 0.35);
-}
-
-.gs-spacer {
-  flex: 1;
 }
 
 /* --- Mid row: board + rail --- */
@@ -1941,7 +1830,7 @@ input.entry-code-box:focus {
   min-width: 0;
   min-height: 0;
   background: var(--gs-wood-900);
-  padding: 14px;
+  padding: 8px;
   overflow: auto;
   display: flex;
   align-items: center;
@@ -1950,13 +1839,11 @@ input.entry-code-box:focus {
 
 /* --- Desktop side panel (mockup turn 4a/4b) — the player's own board,
    moved from a bottom dock to a left column so .gs-board gets the vertical
-   space back. Hidden on mobile (see the max-width:900px block below); the
-   mobile bottom sheet still renders the same PlayerPanel/ActionBar inline
-   via dockPanel(false)/actionBar() in app.js. --- */
+   space back. A phone has screens of its own instead (mobile.css). --- */
 
 .gs-side-panel {
   position: relative;
-  width: 300px;
+  width: 336px;
   flex: none;
   background: linear-gradient(180deg, var(--gs-wood-600), var(--gs-wood-500));
   border-right: 2px solid var(--gs-wood-500);
@@ -1984,16 +1871,11 @@ input.entry-code-box:focus {
   height: 100%;
 }
 
-/* 240px (was 190px) and a top-biased crop, same fix as the chicken draft
-   booklet's portrait art (.draft-book-art) — the generated portraits are
-   tall head-and-shoulders shots, and a short landscape crop centered on
-   the middle was cutting off the head. .rail-scroll-body below absorbs
-   the extra height (flex:1 + overflow-y:auto), so nothing overflows. */
 .rail-hero {
   position: relative;
   flex: none;
-  height: 240px;
-  background: var(--gs-teal);
+  height: 100px;
+  background: #f3e9d2;
   border-bottom: 2px solid #f0e3c4;
   overflow: hidden;
 }
@@ -2004,25 +1886,15 @@ input.entry-code-box:focus {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 20%;
-}
-
-.rail-hero-kicker {
-  position: absolute;
-  top: 9px;
-  left: 10px;
-  font: italic 600 10.5px var(--font-flavor);
-  color: rgba(244, 236, 214, 0.7);
+  object-position: 50% 17%;
 }
 
 .rail-hero-badges {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  top: 68px;
+  right: 9px;
   display: flex;
-  flex-direction: column;
   gap: 5px;
-  align-items: flex-end;
 }
 
 .rail-badge {
@@ -2032,34 +1904,34 @@ input.entry-code-box:focus {
 }
 
 .rail-badge-strength {
-  font: 11px var(--font-display);
+  font: 12px var(--font-display);
   color: #f4ecd6;
 }
 
 .rail-badge-stage {
-  font: italic 600 11px var(--font-flavor);
-  color: var(--gs-ochre);
+  font: italic 600 13px var(--font-flavor);
+  color: #e9bd74;
 }
 
 .rail-hero-scrim {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 8px 10px;
-  background: linear-gradient(180deg, rgba(20, 13, 6, 0), rgba(20, 13, 6, 0.85));
+  inset: 0;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  background: linear-gradient(90deg, rgba(20, 13, 6, 0.82), rgba(20, 13, 6, 0.62) 45%, rgba(20, 13, 6, 0) 72%);
 }
 
 .rail-hero-name {
-  font: 16px var(--font-display);
+  font: 18px/1.1 var(--font-display);
   color: #f4ecd6;
-  line-height: 1.1;
 }
 
 .rail-hero-breed {
-  font: italic 11px var(--font-flavor);
-  color: rgba(244, 236, 214, 0.8);
-  margin: 1px 0 4px;
+  font: italic 14px/1.1 var(--font-flavor);
+  color: #f0e3c4;
 }
 
 .hearts.on-art .heart {
@@ -2078,18 +1950,19 @@ input.entry-code-box:focus {
 .rail-resources {
   flex: none;
   display: flex;
+  height: 50px;
   border-bottom: 1px solid rgba(240, 227, 196, 0.14);
 }
 
 .rail-resource-tile {
   flex: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 9px 0;
+  gap: 6px;
+  padding: 0;
   border: none;
+  border-radius: 0;
   background: none;
   cursor: default;
   font-family: inherit;
@@ -2109,8 +1982,8 @@ input.entry-code-box:focus {
 }
 
 .rail-resource-label {
-  font: italic 600 10px var(--font-flavor);
-  color: rgba(240, 227, 196, 0.55);
+  font: italic 600 12.5px var(--font-flavor);
+  color: #cfc0a2;
 }
 
 .rail-token-btn {
@@ -2143,13 +2016,13 @@ input.entry-code-box:focus {
 }
 
 .rail-scroll-body {
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 168px;
   overflow-y: auto;
-  padding: 10px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .rail-section-head {
@@ -2159,9 +2032,9 @@ input.entry-code-box:focus {
 }
 
 .rail-section-label {
-  font: italic 600 11px var(--font-flavor);
+  font: italic 600 14px var(--font-flavor);
   text-transform: uppercase;
-  color: rgba(240, 227, 196, 0.55);
+  color: #cfc0a2;
 }
 
 .rail-section-rule {
@@ -2171,21 +2044,21 @@ input.entry-code-box:focus {
 }
 
 .rail-section-note {
-  font: 11px var(--font-ui);
-  color: rgba(240, 227, 196, 0.6);
+  font: 12.5px var(--font-ui);
+  color: #cfc0a2;
 }
 
 .rail-location {
   margin-left: auto;
-  font: italic 600 12px var(--font-flavor);
-  color: var(--gs-ochre);
+  font: italic 600 14px var(--font-flavor);
+  color: #e9bd74;
 }
 
 /* Action grid + special-ability tiles share one look: uniform dark plates,
    color lives only in the icon/tag ink (design 6b). */
 .rail-tile-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   align-items: start;
 }
@@ -2193,9 +2066,9 @@ input.entry-code-box:focus {
 .rail-action-btn {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 7px 9px;
+  gap: 6px;
+  min-height: 35px;
+  padding: 4px 7px;
   border-radius: 3px;
   background: var(--gs-action-fill);
   border: 1.5px solid var(--gs-action-border);
@@ -2216,9 +2089,24 @@ input.entry-code-box:focus {
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-.rail-action-btn:disabled {
-  opacity: 0.62;
+.rail-action-btn:disabled,
+.rail-action-btn[aria-disabled='true'] {
+  border-color: rgba(240, 227, 196, 0.22);
+  color: rgba(244, 236, 214, 0.62);
+  opacity: 1;
   cursor: not-allowed;
+}
+
+.rail-action-btn[aria-disabled='true'] .rail-action-btn.is-wide {
+  grid-column: 1 / -1;
+}
+
+.rail-action-label {
+  white-space: nowrap;
+}
+
+.rail-action-icon {
+  opacity: 0.5;
 }
 
 .rail-action-btn:focus-visible {
@@ -2233,7 +2121,7 @@ input.entry-code-box:focus {
 
 .rail-action-tag {
   margin-left: auto;
-  font: italic 600 9.5px var(--font-flavor);
+  font: italic 600 12px var(--font-flavor);
   flex: none;
 }
 
@@ -2290,7 +2178,7 @@ input.entry-code-box:focus {
 }
 
 .rail-hand-kicker {
-  font: italic 600 9.5px var(--font-flavor);
+  font: italic 600 11.5px/1 var(--font-flavor);
 }
 
 .rail-hand-tile.kind-bonus .rail-hand-kicker {
@@ -2306,9 +2194,8 @@ input.entry-code-box:focus {
 }
 
 .rail-hand-name {
-  font: 11px var(--font-display);
+  font: 10.5px/1.15 var(--font-display);
   text-transform: uppercase;
-  line-height: 1.15;
 }
 
 /* Play prompt — replaces the old inline PlayCardControls row. */
@@ -2323,13 +2210,13 @@ input.entry-code-box:focus {
 }
 
 .rail-play-prompt-title {
-  font: 11px var(--font-display);
+  font: 13px var(--font-display);
   color: #f4ecd6;
 }
 
 .rail-play-prompt-body {
-  font: 10.5px/1.35 var(--font-flavor);
-  color: rgba(240, 227, 196, 0.8);
+  font: 15px/1.3 var(--font-flavor);
+  color: rgba(240, 227, 196, 0.9);
 }
 
 .rail-play-prompt-buttons {
@@ -2344,7 +2231,7 @@ input.entry-code-box:focus {
   border: none;
   background: var(--gs-ochre);
   color: #2b241c;
-  font: 700 11px var(--font-ui);
+  font: 700 13px var(--font-ui);
   cursor: pointer;
 }
 
@@ -2364,64 +2251,12 @@ input.entry-code-box:focus {
   background: transparent;
   border: 1px solid rgba(240, 227, 196, 0.3);
   color: rgba(240, 227, 196, 0.75);
-  font: 600 11px var(--font-ui);
+  font: 600 13px var(--font-ui);
   cursor: pointer;
 }
 
 .rail-play-prompt-cancel:hover {
   border-color: rgba(240, 227, 196, 0.5);
-}
-
-/* Abilities accordion */
-.rail-ability-row {
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--gs-notebook);
-  border: 1.5px solid var(--gs-notebook-border);
-}
-
-.rail-ability-row.future {
-  opacity: 0.72;
-}
-
-.rail-ability-row.is-open {
-  border-color: var(--gs-ochre);
-}
-
-.rail-ability-head,
-.rail-ability-head:hover {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 7px 9px;
-  font: 10px var(--font-display);
-  color: var(--gs-notebook-text);
-  background: none;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-}
-
-.rail-ability-row.is-open .rail-ability-head,
-.rail-ability-row.is-open .rail-ability-head:hover {
-  background: rgba(201, 135, 63, 0.2);
-}
-
-.rail-ability-caret {
-  margin-left: auto;
-  font: 600 9px var(--font-ui);
-  opacity: 0.6;
-}
-
-.rail-ability-body {
-  padding: 0 9px 8px;
-  font: 10.5px/1.35 var(--font-flavor);
-  color: rgba(74, 53, 39, 0.9);
-}
-
-.rail-end-turn {
-  flex: none;
-  margin: 10px;
 }
 
 /* The embedded ActionBar's own .action-bar has flex:1 for its old home (a
@@ -2640,10 +2475,6 @@ input.entry-code-box:focus {
   border-color: rgba(143, 192, 204, 0.55);
 }
 
-.dossier-panel.kind-grub .dossier-health-row .heart.full {
-  color: #7fb8c4;
-}
-
 /* Victory/Defeat outcome dossier (the game-over screen) — same modal
    chrome as the Predator/Grub dossier above, recolored green for a win
    and warm red for a loss instead of a bare full-page message. */
@@ -2696,34 +2527,36 @@ input.entry-code-box:focus {
   line-height: 1;
 }
 
-.dossier-health-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
 .dossier-health-number {
   font-family: var(--font-display);
-  font-size: 26px;
-  line-height: 1;
+  font-size: 19px;
+  line-height: 1.2;
   color: #f4ecd6;
 }
 
-.dossier-health-row .hearts {
+.dossier-health-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin: 0;
+  height: 13px;
+  margin-top: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.4);
 }
 
-.dossier-health-row .heart.full {
-  color: #e8635a;
-  font-size: 15px;
+.dossier-health-bar .is-left {
+  background: #c4574b;
 }
 
-.dossier-health-row .heart.empty {
-  color: rgba(240, 227, 196, 0.22);
-  font-size: 15px;
+.dossier-health-bar .is-losing {
+  background: #efb3a6;
+}
+
+.dossier-panel.kind-grub .dossier-health-bar .is-left {
+  background: #7fb8c4;
+}
+
+.dossier-panel.kind-grub .dossier-health-bar .is-losing {
+  background: #d5edf2;
 }
 
 .dossier-flavor {
@@ -2799,12 +2632,6 @@ input.entry-code-box:focus {
   background: rgba(240, 227, 196, 0.14);
 }
 
-.dossier-strength-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
 .dossier-strength-row {
   display: flex;
   gap: 6px;
@@ -2825,12 +2652,17 @@ input.entry-code-box:focus {
   cursor: pointer;
 }
 
+.dossier-strength-box:hover:not(:disabled, .selected) {
+  background: rgba(240, 227, 196, 0.12);
+}
+
 .dossier-strength-number {
   font-family: var(--font-display);
   font-size: 16px;
 }
 
-.dossier-strength-box.selected {
+.dossier-strength-box.selected,
+.dossier-strength-box.selected:hover:not(:disabled) {
   background: var(--gs-ochre);
   border-color: #f0e3c4;
   box-shadow: 0 0 0 3px rgba(201, 135, 63, 0.22);
@@ -2849,12 +2681,26 @@ input.entry-code-box:focus {
 }
 
 .dossier-strength-tag {
-  font: italic 600 12.5px var(--font-flavor);
-  color: #9dba6c;
+  font: 600 12.5px var(--font-ui);
+  color: #d8c9a9;
 }
 
 .dossier-strength-box.selected .dossier-strength-tag {
   color: #241a12;
+}
+
+.dossier-outcome {
+  display: flex;
+  gap: 8px;
+}
+
+.dossier-outcome span {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(196, 96, 86, 0.55);
+  background: rgba(140, 59, 52, 0.28);
+  font-size: 14px;
 }
 
 .dossier-footer {
@@ -2869,8 +2715,8 @@ input.entry-code-box:focus {
 }
 
 .dossier-footer-note {
-  font-size: 12px;
-  color: var(--gs-parchment-dim);
+  font-size: 13.5px;
+  color: #d8c9a9;
 }
 
 .dossier-btn-secondary {
@@ -2988,173 +2834,6 @@ input.entry-code-box:focus {
   }
 }
 
-/* --- Right rail: a real sidebar column in .gs-mid's flex row, alongside
-   (not overlaid on top of) .gs-board — a board scan covered by a floating
-   panel meant no way to guarantee it wasn't hiding a card (it was: a wide
-   log panel sat right over the Grit Stones location, playtest 2026-08-22).
-   .gs-board is flex:1, so it simply renders a bit smaller to share the row
-   with this fixed-width column instead — the board's own aspect ratio and
-   cqw/cqh-scaled content handle that gracefully (nothing crops or hides,
-   it's just uniformly smaller), which is the tradeoff this rail is built
-   around: fixed board layout, chrome negotiates space beside it instead of
-   over it. Holds the presence-driven flock strip (absent solo, 56px avatar
-   strip with a hover/click-expand card otherwise) stacked above the
-   persistent log panel — always present, even solo, since the log has
-   nowhere else to live. `position: relative` (rather than static) is kept
-   only so .opponent-expand-card's `right: 78px` flyout still anchors to
-   this column's own right edge, not some further-out ancestor. --- */
-
-.right-rail {
-  position: relative;
-  flex: none;
-  width: 178px;
-  box-sizing: border-box;
-  padding: 14px;
-  background: var(--gs-wood-900);
-  border-left: 2px solid var(--gs-wood-500);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.avatar-strip {
-  flex: 1;
-  min-height: 0;
-  width: 56px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  background: linear-gradient(180deg, var(--gs-wood-800), #2f2117);
-  border: 1px solid rgba(240, 227, 196, 0.14);
-  border-radius: 3px;
-  overflow-y: auto;
-}
-
-.avatar-strip-title {
-  font-size: 8px;
-  letter-spacing: 0.12em;
-  color: rgba(240, 227, 196, 0.45);
-  writing-mode: vertical-rl;
-}
-
-.avatar-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  color: var(--gs-parchment);
-  font-family: var(--font-ui);
-}
-
-.avatar-chip-circle {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--chip-color, var(--gs-field));
-  border: 1.5px solid rgba(240, 227, 196, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  color: #f4ecd6;
-}
-
-.avatar-chip.current .avatar-chip-circle,
-.avatar-chip.active .avatar-chip-circle {
-  border-color: var(--gs-ochre);
-  box-shadow: 0 0 0 2px rgba(201, 135, 63, 0.4);
-}
-
-.avatar-chip.dead {
-  opacity: 0.4;
-}
-
-.avatar-chip-hp {
-  font: italic 600 12.5px var(--font-flavor);
-  color: #e08a83;
-  line-height: 1;
-}
-
-.avatar-chip-stat {
-  font: italic 600 12px var(--font-flavor);
-  color: rgba(240, 227, 196, 0.6);
-  line-height: 1;
-}
-
-.opponent-expand-card {
-  position: absolute;
-  right: 78px;
-  top: 14px;
-  width: 260px;
-  z-index: 6;
-}
-
-.opponent-expand-card .player-panel.rail {
-  background: rgba(30, 25, 19, 0.96);
-  border-color: var(--gs-ochre);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-}
-
-/* --- Log rail — a persistent, always-visible panel stacked below the
-   flock strip (or alone in solo), instead of the old bottom-left toast
-   stack + separate modal, and instead of the toggle-triggered popup this
-   replaced (requested after playtesting found the on-board version too
-   easy to miss under the board's own card clutter — docs/playtest-
-   feedback.md, 2026-08-18 Toasts/Roll outcomes entry; the toggle itself
-   was then found too easy to forget to open — 2026-08-21 follow-up).
-   Fills .right-rail's own content width (~150px, half its original
-   floating-panel width — 2026-08-22 follow-up after the wider version
-   covered the board) rather than a fixed px value, since .right-rail now
-   owns the column's real width. --- */
-
-.log-rail {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(180deg, var(--gs-wood-800), #2f2117);
-  border: 1px solid rgba(240, 227, 196, 0.14);
-  border-radius: 3px;
-  padding: 8px;
-  gap: 6px;
-}
-
-.log-rail-title {
-  flex: none;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: var(--gs-parchment-dim);
-  padding: 0 2px;
-}
-
-.log-rail-entries {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.log-rail-entry {
-  font-size: 11px;
-  padding: 8px 12px;
-  border-radius: 3px;
-  background: rgba(43, 36, 28, 0.92);
-  border: 1px solid rgba(240, 227, 196, 0.2);
-  color: rgba(240, 227, 196, 0.9);
-}
-
 .table-view-toggle {
   font-family: var(--font-ui);
   font-size: 10.5px;
@@ -3240,93 +2919,6 @@ input.entry-code-box:focus {
   inset: 0;
 }
 
-/* Day track (mockup turns 4a/4b) — seven cells across the bottom of the
-   board, the current day carrying a token like the physical weathervane
-   piece. Purely a read display, not interactive. */
-.day-track {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.day-cell {
-  position: absolute;
-  width: 3.5cqw;
-  height: 3.2cqw;
-  border-radius: 3px;
-  border: 1px solid rgba(74, 50, 26, 0.45);
-  background: rgba(255, 248, 232, 0.16);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.day-cell.is-current {
-  border: 2px solid var(--gs-ochre);
-  background: rgba(201, 135, 63, 0.18);
-}
-
-.day-num {
-  font-family: var(--font-display);
-  font-size: 1cqw;
-  color: rgba(240, 227, 196, 0.45);
-}
-
-.day-token {
-  width: 2.6cqw;
-  height: 2.6cqw;
-  border-radius: 50%;
-  background: var(--gs-ochre);
-  border: 1.5px solid #f4ecd6;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 1.1cqw;
-  color: #2b241c;
-}
-
-/* Season key (mockup 4a/4b) — a stacked SPRING/SUMMER/FALL legend right of
-   the day track, sharing its row. The design shows all three at full
-   strength; the current season is additionally highlighted here since a
-   static mockup can't show that distinction but a live board should. */
-.season-key {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15cqw;
-}
-
-.season-key-pill {
-  font-family: var(--font-display);
-  font-size: 0.717cqw;
-  letter-spacing: 0.08em;
-  padding: 0.15cqw 0.5cqw;
-  border-radius: 2px;
-  color: #f4ecd6;
-  opacity: 0.55;
-}
-
-.season-key-pill.season-spring {
-  background: var(--gs-field);
-}
-
-.season-key-pill.season-summer {
-  background: var(--gs-ochre);
-  color: #3c2b1c;
-}
-
-.season-key-pill.season-fall {
-  background: var(--gs-dusk);
-}
-
-.season-key-pill.is-active {
-  opacity: 1;
-  box-shadow: 0 0 0 1.5px rgba(240, 227, 196, 0.7);
-}
-
 /* The painted oval (design mockup 4a/4b) — transparent by default so the
    board art shows through, with the state conveyed by border style alone
    (dashed ochre = legal move target); no distinct current-location styling
@@ -3346,15 +2938,34 @@ input.entry-code-box:focus {
 
 .loc-oval.is-target {
   cursor: pointer;
-  border: 2px dashed rgba(255, 255, 255, 0.9);
-  background: rgba(255, 255, 255, 0.3);
+  border: 3px dashed #fff8e8;
+  background: rgba(217, 163, 78, 0.42);
+  box-shadow: 0 0 0 3px rgba(217, 163, 78, 0.55);
 }
 
-/* The name tag — a small independently-positioned pill, not sized to the
-   oval and never overlapping it (see BANNER_ANCHORS in board.js). */
+.loc-oval.is-target:hover,
+.loc-oval.is-target:focus-visible {
+  background: rgba(217, 163, 78, 0.68);
+}
+
+.loc-oval.is-shut {
+  border-color: rgba(255, 248, 232, 0.5);
+  background: rgba(43, 36, 28, 0.5);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.loc-oval.is-target > * {
+  pointer-events: none;
+}
+
+/* The name tag, a small pill near its oval (see BANNER_ANCHORS in board.js).
+   It comes forward over the oval's edge while a place is being picked, and
+   lets clicks through to it. */
 .loc-banner {
   position: absolute;
   z-index: 2;
+  pointer-events: none;
   padding: 0.343cqw 0.686cqw;
   border-radius: 2px;
   background: rgba(74, 53, 39, 0.85);
@@ -3364,13 +2975,17 @@ input.entry-code-box:focus {
   align-items: center;
   gap: 6px;
   font-family: var(--font-display);
-  font-size: 0.9cqw;
+  font-size: 1.1cqw;
   letter-spacing: 0.06em;
   color: #f0e3c4;
 }
 
+.board-locations:has(.is-target) .loc-banner {
+  z-index: 4;
+}
+
 .here-badge {
-  font-size: 0.8cqw;
+  font-size: 0.95cqw;
   letter-spacing: 0.08em;
   padding: 0.229cqw 0.457cqw;
   border-radius: 3px;
@@ -3505,7 +3120,7 @@ input.entry-code-box:focus {
 
 .board-slot .card-plate-header {
   padding: 0.229cqw 0.686cqw;
-  font-size: 0.717cqw;
+  font-size: 0.95cqw;
 }
 
 .board-slot .card-plate-body {
@@ -3513,7 +3128,7 @@ input.entry-code-box:focus {
 }
 
 .board-slot .card-plate-name {
-  font-size: 0.871cqw;
+  font-size: 1.15cqw;
 }
 
 .board-slot .card-plate-hp {
@@ -3524,7 +3139,7 @@ input.entry-code-box:focus {
    to decide whether to fight it, and it fits in full at this size. The
    extra class outweighs the general `.game .ref-text` size below. */
 .board-slot .card-plate .ref-text {
-  font-size: max(1.05cqw, 9px);
+  font-size: max(1.15cqw, 9px);
   line-height: 1.2;
   -webkit-line-clamp: unset;
 }
@@ -3541,13 +3156,29 @@ input.entry-code-box:focus {
 }
 .board-slot .kind-predator .card-plate-header {
   white-space: nowrap;
-  font-size: 0.95cqw;
+  font-size: 1.05cqw;
 }
 .board-slot .kind-predator .card-plate-name {
-  font-size: 1cqw;
+  font-size: 1.15cqw;
+}
+.board-slot .kind-predator:not(.hidden) .ref-text {
+  font-size: max(1.03cqw, 8.5px);
+  white-space: nowrap;
+}
+.board-slot .kind-grub .card-plate-header {
+  font-size: 0.85cqw;
+  white-space: nowrap;
+}
+.board-slot .kind-grub .card-plate-art {
+  min-height: 8cqh;
 }
 .board-slot .kind-predator .health-bar {
   margin: 0.3cqw 0;
+}
+
+.is-out-of-reach.card-plate,
+.is-out-of-reach > .card-plate {
+  filter: brightness(0.6) saturate(0.6);
 }
 
 .predator-rules {
@@ -3558,7 +3189,7 @@ input.entry-code-box:focus {
   .predator-slot:hover {
     z-index: 20;
   }
-  .predator-slot:hover .predator-rules {
+  .predator-slot:not(.is-out-of-reach):hover .predator-rules {
     display: block;
     position: absolute;
     top: 50%;
@@ -3679,10 +3310,6 @@ input.entry-code-box:focus {
   font-size: 1.8cqw;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
 }
-.card-plate.kind-bonus .card-plate-body .ref-text {
-  color: rgba(213, 220, 240, 0.65);
-}
-
 .card-plate.kind-predator {
   background: #3a1f1d;
   border: 1.5px solid #d99a92;
@@ -3705,35 +3332,6 @@ input.entry-code-box:focus {
   opacity: 0.55;
 }
 
-.card-plate.kind-weather {
-  background: #f4ecd6;
-  border: 1.5px solid var(--gs-notebook-border);
-  color: #3c2b1c;
-}
-.card-plate-stripe {
-  height: 0.686cqw;
-  flex: none;
-}
-.card-plate.kind-weather .weather-name {
-  font-family: var(--font-display);
-  font-size: 1.127cqw;
-}
-.card-plate.kind-weather .weather-tag {
-  font: 600 0.914cqw ui-monospace, Menlo, monospace;
-  letter-spacing: 0.08em;
-  color: rgba(60, 43, 28, 0.6);
-  margin: 2px 0 3px;
-}
-.card-plate.kind-weather .ref-text {
-  color: rgba(60, 43, 28, 0.8);
-  font-size: 0.871cqw;
-  /* Unlike predator cards, the weather slot sits alone with no neighboring
-     board node to collide with, so it doesn't need the 2-line clamp above —
-     let it grow to fit the full effect text instead of cutting it off. */
-  -webkit-line-clamp: unset;
-  overflow: visible;
-}
-
 /* Discard piles (mockup 4a/4b) — just the count, no label; the bonus
    discard reads neutral/parchment, the grub discard reads teal to match
    the grub cards it discards from. */
@@ -3754,7 +3352,14 @@ input.entry-code-box:focus {
 .card-plate.kind-empty.kind-grub-empty .card-plate-count {
   color: rgba(207, 230, 236, 0.9);
 }
+.card-plate-pile {
+  align-self: flex-start;
+  padding: 0.3cqw 0.686cqw;
+  font-family: var(--font-display);
+  font-size: 0.95cqw;
+}
 .card-plate-count {
+  margin: auto;
   font-family: var(--font-display);
   font-size: 1.639cqw;
 }
@@ -3814,65 +3419,6 @@ input.entry-code-box:focus {
   color: #f4ecd6;
 }
 
-/* --- Player panel: shared + rail variant --- */
-
-.player-panel {
-  font-family: var(--font-ui);
-  color: var(--gs-parchment);
-}
-
-.player-panel .hearts {
-  display: flex;
-  gap: 3px;
-  flex-wrap: wrap;
-}
-
-.player-panel .heart.full {
-  color: #c0413a;
-  font-size: 13px;
-}
-
-.player-panel .heart.empty {
-  color: rgba(240, 227, 196, 0.2);
-  font-size: 13px;
-}
-
-.player-panel.rail {
-  padding: 10px;
-  border-radius: 3px;
-  background: rgba(244, 236, 214, 0.07);
-  border: 1px solid rgba(240, 227, 196, 0.14);
-}
-
-.player-panel.rail.current {
-  border-color: var(--gs-ochre);
-}
-
-.player-panel.rail.dead {
-  opacity: 0.55;
-}
-
-.player-panel.rail h3 {
-  font-size: 12px;
-  font-weight: 700;
-  margin: 0 0 6px;
-}
-
-.player-panel.rail .breed {
-  font-size: 10px;
-  color: rgba(240, 227, 196, 0.55);
-  margin-bottom: 8px;
-}
-
-.player-panel.rail .hearts {
-  margin-bottom: 7px;
-}
-
-.player-panel.rail .stats-row {
-  font-size: 10.5px;
-  gap: 12px;
-}
-
 .rail-hint {
   margin-top: 8px;
   font-size: 10px;
@@ -3881,20 +3427,6 @@ input.entry-code-box:focus {
   background: rgba(95, 127, 78, 0.25);
   border: 1px dashed rgba(240, 227, 196, 0.3);
   color: rgba(240, 227, 196, 0.85);
-}
-
-.rail-more {
-  margin-top: 6px;
-}
-
-.rail-more summary {
-  font-size: 10px;
-  color: rgba(240, 227, 196, 0.6);
-  cursor: pointer;
-}
-
-.rail-more .card-row {
-  margin-top: 6px;
 }
 
 /* --- Player panel: dock variant (own board) --- */
@@ -3930,111 +3462,6 @@ input.entry-code-box:focus {
   background: rgba(201, 135, 63, 0.18);
   border: 1px solid var(--gs-ochre);
   font-size: 11px;
-}
-
-.notebook-row {
-  padding: 8px 9px;
-  border-bottom: 1px solid rgba(74, 53, 39, 0.15);
-}
-
-.notebook-row.future {
-  opacity: 0.55;
-}
-
-.notebook-row .row-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.notebook-row .row-title {
-  font-family: var(--font-display);
-  font-size: 10.5px;
-  color: var(--gs-notebook-text);
-}
-
-.notebook-row .row-meta {
-  font: italic 600 13px var(--font-flavor);
-  color: #635437;
-  white-space: nowrap;
-}
-
-.notebook-row .row-text {
-  font-family: var(--font-flavor);
-  font-size: 10.5px;
-  color: rgba(74, 53, 39, 0.85);
-  line-height: 1.3;
-  margin-top: 2px;
-}
-
-.notebook-row.card-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 7px;
-}
-
-.notebook-row.card-row .row-text {
-  flex: 1;
-  min-width: 140px;
-}
-
-.notebook-row .card-controls {
-  flex-basis: 100%;
-  margin-top: 5px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-
-.notebook-row.card-row > .ref-text {
-  flex-basis: 100%;
-}
-
-.card-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  flex: none;
-  font-family: var(--font-display);
-  font-size: 9.5px;
-  border: 1.5px solid rgba(240, 227, 196, 0.4);
-}
-
-.card-chip.kind-bonus {
-  background: #2b3350;
-  color: #d5dcf0;
-  border-color: #9aa6cc;
-}
-
-.card-chip.kind-grub {
-  background: #20404a;
-  color: #cfe6ec;
-  border-color: #8fc0cc;
-}
-
-.notebook-row select,
-.notebook-row input {
-  font-family: var(--font-ui);
-  font-size: 10px;
-  padding: 3px 5px;
-  border-radius: 3px;
-  border: 1px solid rgba(74, 53, 39, 0.3);
-}
-
-.notebook-row button {
-  font-family: var(--font-ui);
-  font-size: 10px;
-  padding: 4px 8px;
-  border-radius: 3px;
-  background: var(--gs-notebook-text);
-  color: var(--gs-notebook);
-  border: none;
 }
 
 .chip-stat {
@@ -4107,12 +3534,10 @@ input.entry-code-box:focus {
 }
 
 .actions-header-label {
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font: 12px var(--font-ui);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gs-parchment-dim);
+  color: #d8c9a9;
 }
 
 .actions-dots {
@@ -4128,9 +3553,8 @@ input.entry-code-box:focus {
 }
 
 .actions-left-text {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  color: var(--gs-parchment-dim);
+  font: 700 13px var(--font-ui);
+  color: #e9bd74;
 }
 
 .actions-token-btn {
@@ -4184,9 +3608,9 @@ input.entry-code-box:focus {
   background: rgba(43, 36, 28, 0.92);
   border: 1px solid var(--gs-ochre);
   border-radius: 3px;
-  padding: 8px 12px;
+  padding: 9px 10px;
   color: var(--gs-parchment);
-  font-size: 11.5px;
+  font-size: 13.5px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4203,14 +3627,38 @@ input.entry-code-box:focus {
   color: var(--gs-parchment);
 }
 
-.pending-hint button {
+/* The number and name boxes inside have a look of their own. Without the
+   exceptions they'd all be painted as if chosen. */
+.pending-hint button:not(.amount-picker-box, .target-chip) {
   font-family: var(--font-ui);
-  padding: 5px 10px;
+  padding: 7px 14px;
   border-radius: 3px;
   background: var(--gs-ochre);
   color: #2b241c;
-  border: none;
+  border: 1px solid var(--gs-ochre);
   font-weight: 700;
+}
+
+.pending-hint button.is-cancel:not(.amount-picker-box, .target-chip) {
+  background: transparent;
+  border-color: rgba(240, 227, 196, 0.35);
+  color: var(--gs-parchment);
+}
+
+.pending-hint button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.pending-hint-ask {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.pending-hint-ask i {
+  font: italic 600 14px var(--font-flavor);
+  color: #cfc0a2;
 }
 
 /* Eat/Heal amount picker — a row of clickable number boxes instead of a
@@ -4224,8 +3672,8 @@ input.entry-code-box:focus {
 }
 
 .amount-picker-box {
-  min-width: 32px;
-  height: 32px;
+  min-width: 40px;
+  height: 36px;
   padding: 0 6px;
   border-radius: 3px;
   border: 1.5px solid rgba(240, 227, 196, 0.3);
@@ -4236,9 +3684,16 @@ input.entry-code-box:focus {
   cursor: pointer;
 }
 
-.amount-picker-box.selected {
+.amount-picker-box:hover:not(:disabled, .selected),
+.target-chip:hover:not(:disabled, .selected) {
+  background: rgba(240, 227, 196, 0.18);
+}
+
+.amount-picker-box.selected,
+.amount-picker-box.selected:hover:not(:disabled) {
   background: var(--gs-ochre);
-  border-color: #f0e3c4;
+  border-color: #fff3d6;
+  box-shadow: 0 0 0 2px rgba(201, 135, 63, 0.55);
   color: #241a12;
 }
 
@@ -4256,16 +3711,17 @@ input.entry-code-box:focus {
 
 .target-chip {
   padding: 6px 10px;
-  border-radius: 999px;
+  border-radius: 3px;
   border: 1.5px solid rgba(240, 227, 196, 0.3);
   background: rgba(0, 0, 0, 0.25);
   color: var(--gs-parchment);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.target-chip.selected {
+.target-chip.selected,
+.target-chip.selected:hover:not(:disabled) {
   background: var(--gs-ochre);
   border-color: #f0e3c4;
   color: #241a12;
