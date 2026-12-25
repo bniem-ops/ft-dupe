@@ -12,6 +12,7 @@ import {
   activeWeatherName,
   seasonCardList,
 } from '../engine.js';
+import { HEART } from './mobileParts.js';
 import { monogram } from '../cardVisuals.js';
 import { playerColor } from './board.js';
 import { chickenImagePath } from '../chickenArt.js';
@@ -28,10 +29,12 @@ function CardChip({ kind, name }) {
 
 const ALL_LOCATIONS = ['Coop', ...OUTSIDE_LOCATIONS];
 
+// Drawn, not typed: phones show ❤ as a picture that's always red, so a lost
+// heart looked the same as one still there.
 export function Hearts({ health, maxHealth, onArt = false, spot }) {
   return html`
     <div class=${`hearts ${onArt ? 'on-art' : ''}`} data-spot=${spot}>
-      ${Array.from({ length: maxHealth }, (_, i) => html`<span key=${i} class=${i < health ? 'heart full' : 'heart empty'}>❤</span>`)}
+      ${Array.from({ length: maxHealth }, (_, i) => html`<svg key=${i} class=${i < health ? 'heart full' : 'heart empty'} viewBox="1.5 3 21 18.5" aria-hidden="true"><path d=${HEART} /></svg>`)}
     </div>
   `;
 }
