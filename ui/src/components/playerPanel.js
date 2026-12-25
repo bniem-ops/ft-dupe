@@ -39,7 +39,7 @@ export function Hearts({ health, maxHealth, onArt = false, spot }) {
 // Reads what input a CardEffect needs (docs/engine-plan.md phase 7) so the
 // UI doesn't hardcode per-card logic — mirrors actions.ts's own
 // resolveCardEffect switch, one flag per shape actually present.
-function cardInputShape(effect) {
+export function cardInputShape(effect) {
   if (!effect) return null;
   // "Reroll a teammate's die" / "Reroll any die" / Spotted Lanternfly, plus
   // the plain resource-gain teammate effects, can all legally target the
@@ -420,7 +420,6 @@ export function PlayerPanel({
   displayName,
   playerNames,
   variant = 'rail',
-  slideOverNotebook = false,
   // variant="sidebar" only (left rail redesign, design 7a) — the action
   // grid/special-abilities/End Turn control the CURRENT turn's player, not
   // necessarily this panel's own `player` (=myPlayer in a remote session
@@ -455,11 +454,6 @@ export function PlayerPanel({
   const overBonusCardHandLimit = !player.permanentNoBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
 
   const shown = useShownPlayer(player);
-  const [dockTab, setDockTab] = useState('traits');
-  // Desktop side-panel only (slideOverNotebook=true) — mobile's bottom-sheet
-  // "My board" tab keeps the notebook inline, unaffected by this.
-  const [slideOverOpen, setSlideOverOpen] = useState(false);
-
   // variant="sidebar" only. armedCardId is keyed `${kind}-${handIndex}` so a
   // Bonus card and a Grub card can never collide despite both starting
   // their indices at 0. Reset whenever the armed card itself changes so a
@@ -1001,56 +995,6 @@ export function PlayerPanel({
         </div>
 
         <button type="button" class="end-turn rail-end-turn" disabled=${!canActAsTurnPlayer} onClick=${onEndTurn}>End Turn</button>
-      </div>
-    `;
-  }
-
-  if (variant === 'dock') {
-    const notebook = html`
-      <div class="dock-notebook">
-        <div class="dock-tabs">
-          <button type="button" class=${`dock-tab ${dockTab === 'traits' ? 'active' : ''}`} onClick=${() => setDockTab('traits')}>Traits</button>
-          <button type="button" class=${`dock-tab ${dockTab === 'cards' ? 'active' : ''}`} onClick=${() => setDockTab('cards')}>Cards</button>
-          ${slideOverNotebook &&
-          html`<button type="button" class="dock-tab-close" onClick=${() => setSlideOverOpen(false)}>✕</button>`}
-        </div>
-        <div class="dock-notebook-body">${dockTab === 'traits' ? traitsTab : cardsTab}</div>
-      </div>
-    `;
-    return html`
-      <div class="player-panel dock">
-        ${pendingBlock}
-        <div class="dock-charcard">
-          <div class="name">${label}</div>
-          <div class="breed">${chicken.name} — ${chicken.breed} Stage ${player.stage}${!player.alive ? ' (dead)' : ''}</div>
-          <div class="chips">
-            ${isCurrent
-              ? html`<span class="chip">${state.actionsRemainingThisTurn} action(s)</span>`
-              : html`<span class="chip">Not your turn</span>`}
-            <span class="chip">${player.attackStrength} claw</span>
-          </div>
-        </div>
-        ${slideOverNotebook
-          ? html`
-              <button type="button" class="notebook-open-btn" onClick=${() => setSlideOverOpen(true)}>Traits & Cards ▸</button>
-              ${slideOverOpen &&
-              html`<div class="notebook-slideover-backdrop" onClick=${() => setSlideOverOpen(false)}>
-                <div onClick=${(e) => e.stopPropagation()}>${notebook}</div>
-              </div>`}
-            `
-          : notebook}
-        <div class="dock-vitals">
-          <div class="stats-row">
-            <${Hearts} health=${player.health} maxHealth=${player.maxHealth} />
-            <span class="chip-stat food">🌾 ${player.food}</span>
-            <span class="chip-stat">🥚 ${player.eggs}</span>
-          </div>
-          <${MealCounterStrip} mealCounter=${player.mealCounter} mealsToNext=${stageData?.mealsToNext} />
-          <div class="stats-row">
-            <span class="ref-text">👊 ${player.attackStrength} · 📍 ${player.location}</span>
-            <span class="ref-text">Extra Action Token: ${player.extraActionTokenAvailable ? 'available' : 'used'}</span>
-          </div>
-        </div>
       </div>
     `;
   }

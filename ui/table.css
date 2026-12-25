@@ -280,25 +280,6 @@
 }
 
 @media (max-width: 900px) {
-  /* In the footer, beside Log and End Turn. */
-  .mobile-play-footer .react-toggle {
-    height: auto;
-    padding: 13px 12px;
-    font-size: 11.5px;
-  }
-  .mobile-play-footer .react-button {
-    position: static;
-  }
-  .mobile-play-footer {
-    position: relative;
-  }
-  .mobile-play-footer .reaction-row {
-    top: auto;
-    bottom: calc(100% + 8px);
-    right: 0;
-    left: 0;
-    justify-content: space-between;
-  }
   /* Over the map, clear of the buttons someone may be reaching for. */
   .reaction-layer:not(.is-low) .reaction-bubble {
     bottom: calc(100% - 330px);
@@ -371,18 +352,6 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-}
-
-.mobile-end-game-btn {
-  min-height: 46px;
-  margin-top: 6px;
-  border: 1.5px solid rgba(240, 227, 196, 0.35);
-  border-radius: 3px;
-  background: transparent;
-  color: var(--gs-parchment);
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 600;
 }
 
 /* The day-end panel is pale, so the usual pale text would vanish on it. */

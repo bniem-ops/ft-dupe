@@ -5,12 +5,11 @@ import {
   parseIntField,
   activeWeatherName,
   activeWeatherEffect,
-  isLastDayOfPhase,
   isPhaseBoundaryDay,
-  isImmuneToWeather,
   getActiveChickenAbilities,
   seasonCardList,
 } from '../engine.js';
+import { exchangeToday, exchangeBlock, stillChoosing } from '../dayEnd.js';
 import { monogram, SEASON_COLORS } from '../cardVisuals.js';
 import { Hearts } from './playerPanel.js';
 import { grubImagePath } from '../grubArt.js';
@@ -19,6 +18,16 @@ import { grubImagePath } from '../grubArt.js';
 // season) — not derived from seasonPhaseForDay since that maps day->phase,
 // not phase->range, and the range only ever takes these three values.
 const PHASE_DAY_RANGES = { 1: '1–2', 2: '3–5', 3: '6–7' };
+
+// The discard is mandatory, not a free pick of an already-empty pile — if
+// the selected side has no face-up Grub but the other one does, the
+// engine forces the discard onto that side anyway (turn.ts's
+// performDailyGrubDiscard), so reflect that here rather than let the
+// picker claim a choice that won't actually happen.
+export function forcedDiscardSide(state, side) {
+  const other = side === 'inside' ? 'outside' : 'inside';
+  return !state.grubDecks[side].faceUp && state.grubDecks[other].faceUp ? other : side;
+}
 
 // One selectable card per side, showing exactly what core_rules.md's
 // discard decision needs to weigh: current health, the defend effect
@@ -71,28 +80,29 @@ function GrubChoiceCard({ side, deckSide, selected, onSelect, readOnly }) {
   `;
 }
 
+// What advanceDay will actually do with `amount` eggs from this player,
+// computed the same way (see engine's turn.ts) so it never lies.
+export function exchangeYield(state, player, amount, { withBonus = true } = {}) {
+  const rate = getActiveChickenAbilities(player.chickenName, player.stage).reduce((r, a) => a.eggExchangeRate ?? r, 1);
+  const bonus = (withBonus && activeWeatherEffect(state)?.eggExchangeBonusFoodIfParticipating) || 0;
+  return { rate, food: amount * rate + (amount > 0 ? bonus : 0) };
+}
+
 // One player's Egg Exchange row: their own gets a +/- stepper (replacing
 // the old <input type="number"> — playtest 2026-09-06 found the spinner
 // fiddlier than useful for small ranges), everyone else gets a read-only
-// pill. Status tag mirrors what advanceDay will actually do with this row,
-// computed the same way (see engine's turn.ts) so it never lies.
-function exchangeRowInfo(p, { myPlayerId, playerNames, pendingExchanges, outgoingWeatherEffect, outgoingWeatherName }) {
+// pill. `draft` is this device's own amount while it's still being changed.
+function exchangeRowInfo(p, { state, myPlayerId, playerNames, pendingExchanges, draft }) {
   const mine = myPlayerId == null || p.id === myPlayerId;
-  const amountSet = pendingExchanges[p.id] !== undefined;
-  const amount = pendingExchanges[p.id] ?? 0;
-  const rate = getActiveChickenAbilities(p.chickenName, p.stage).reduce((r, a) => a.eggExchangeRate ?? r, 1);
-  const cannotTrade = p.statusEffectsUntilNextEggExchange.includes('cannotParticipateInEggExchange');
-  const rainBlocked =
-    !cannotTrade &&
-    !!outgoingWeatherEffect?.skipNextEggExchange &&
-    !isImmuneToWeather(p.chickenName, p.stage, outgoingWeatherName ?? '', outgoingWeatherEffect.positive ?? false) &&
-    !p.pendingWeatherImmuneUntilNextTurn &&
-    !p.permanentWeatherImmuneUntilNextCard;
-  const blocked = cannotTrade || rainBlocked;
-  const noEggs = p.eggs === 0;
-  const bonus = outgoingWeatherEffect?.eggExchangeBonusFoodIfParticipating ?? 0;
-  const food = amount * rate + (amount > 0 ? bonus : 0);
-  const editable = mine && !blocked && !noEggs;
+  const saved = pendingExchanges[p.id];
+  const amountSet = saved !== undefined;
+  const amount = (mine ? draft : null) ?? saved ?? 0;
+  const { rate, food } = exchangeYield(state, p, amount);
+  const block = exchangeBlock(state, p);
+  const rainBlocked = block === 'rain';
+  const blocked = block === 'predator' || rainBlocked;
+  const noEggs = block === 'noEggs';
+  const editable = mine && !block;
 
   let tag, tagClass, yieldText, yieldActive;
   if (blocked) {
@@ -108,8 +118,8 @@ function exchangeRowInfo(p, { myPlayerId, playerNames, pendingExchanges, outgoin
   } else if (!amountSet) {
     tag = 'STILL DECIDING';
     tagClass = 'deciding';
-    yieldText = 'no trade';
-    yieldActive = false;
+    yieldText = amount > 0 ? `→ ${food} food` : 'no trade';
+    yieldActive = amount > 0;
   } else if (amount === 0) {
     tag = 'SET';
     tagClass = 'set';
@@ -127,6 +137,7 @@ function exchangeRowInfo(p, { myPlayerId, playerNames, pendingExchanges, outgoin
     name: playerNames?.[p.id] ?? p.id,
     mine,
     editable,
+    unsaved: editable && (!amountSet || amount !== saved),
     amount,
     rate,
     tag,
@@ -136,9 +147,11 @@ function exchangeRowInfo(p, { myPlayerId, playerNames, pendingExchanges, outgoin
   };
 }
 
-function EggExchangeRow({ info, onSetExchangeAmount }) {
-  const { player: p, name, mine, editable, amount, rate, tag, tagClass, yieldText, yieldActive } = info;
-  const setAmount = (next) => onSetExchangeAmount(p.id, Math.max(0, Math.min(p.eggs, next)));
+// `onDone` is missing for the player who confirms the day: confirming says
+// it for them.
+function EggExchangeRow({ info, onAmount, onDone }) {
+  const { player: p, name, mine, editable, unsaved, amount, rate, tag, tagClass, yieldText, yieldActive } = info;
+  const setAmount = (next) => onAmount(Math.max(0, Math.min(p.eggs, next)));
   return html`
     <div class=${`egg-exchange-row ${mine ? 'mine' : ''}`} key=${p.id}>
       <span class="egg-exchange-avatar-wrap">
@@ -159,7 +172,9 @@ function EggExchangeRow({ info, onSetExchangeAmount }) {
           `
         : html`<span class="egg-exchange-readonly">${amount}</span>`}
       <span class=${`egg-exchange-yield ${yieldActive ? 'active' : ''}`}>${yieldText}</span>
-      <span class=${`egg-exchange-tag ${tagClass}`}>${tag}</span>
+      ${unsaved && onDone
+        ? html`<button type="button" class="egg-exchange-tag egg-exchange-done" onClick=${() => onDone(amount)}>${amount > 0 ? 'DONE' : 'KEEP ALL'}</button>`
+        : html`<span class=${`egg-exchange-tag ${tagClass}`}>${tag}</span>`}
     </div>
   `;
 }
@@ -196,7 +211,7 @@ function computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges) {
   };
 }
 
-function revealIntroLine(reveal, newCard) {
+export function revealIntroLine(reveal, newCard) {
   if (reveal.seasonRolledOver) {
     return `${reveal.fromSeason} closes. The flock wakes into ${reveal.season} — and so do the things hunting it.`;
   }
@@ -208,7 +223,7 @@ function revealIntroLine(reveal, newCard) {
 // README "The ledger" for the required lines. Capped implicitly by
 // .dayend-ledger's own scroll rather than sliced here; a real day never
 // produces more than a handful of these.
-function buildLedgerLines(reveal, playerNames) {
+export function buildLedgerLines(reveal, playerNames) {
   const name = (id) => playerNames?.[id] ?? id;
   const lines = [];
   if (reveal.discardedGrub) {
@@ -265,7 +280,7 @@ export function WeatherFace({ state }) {
   `;
 }
 
-function WeatherCard({ state, flipped, onFlip }) {
+export function WeatherCard({ state, flipped, onFlip }) {
   return html`
     <button type="button" class=${`dayend-weather-card ${flipped ? 'face-up' : 'face-down'}`} disabled=${flipped} onClick=${onFlip}>
       ${!flipped
@@ -294,6 +309,10 @@ export function TurnControls({
   onEndGame,
 }) {
   const [discardSide, setDiscardSide] = useState('inside');
+  // My own Egg Exchange amount until I say I'm done, and whoever the last
+  // player has decided not to wait for.
+  const [draft, setDraft] = useState(null);
+  const [skipped, setSkipped] = useState([]);
   const [flipped, setFlipped] = useState(false);
 
   // A new reveal (a different day/season than whatever was last shown)
@@ -301,6 +320,8 @@ export function TurnControls({
   // per device and resets when dayEndReveal changes identity.
   useEffect(() => {
     setFlipped(false);
+    setDraft(null);
+    setSkipped([]);
   }, [dayEndReveal?.day, dayEndReveal?.season]);
 
   // Day-end is a continuation of the last player's turn in the day — same
@@ -313,19 +334,7 @@ export function TurnControls({
   // would otherwise strand them here.
   const lastPlayerName = playerNames?.[lastPlayerId] ?? lastPlayerId;
 
-  // The discard is mandatory, not a free pick of an already-empty pile — if
-  // the selected side has no face-up Grub but the other one does, the
-  // engine forces the discard onto that side anyway (turn.ts's
-  // performDailyGrubDiscard), so reflect that here rather than let the
-  // picker claim a choice that won't actually happen.
-  const insideHasCard = !!state.grubDecks.inside.faceUp;
-  const outsideHasCard = !!state.grubDecks.outside.faceUp;
-  const effectiveSide =
-    discardSide === 'inside' && !insideHasCard && outsideHasCard
-      ? 'outside'
-      : discardSide === 'outside' && !outsideHasCard && insideHasCard
-        ? 'inside'
-        : discardSide;
+  const effectiveSide = forcedDiscardSide(state, discardSide);
 
   // The Grub discard is one shared choice for the whole table (README
   // "Engine / data changes" #2, option (b)) — only the day's last player's
@@ -340,7 +349,7 @@ export function TurnControls({
   // so anything entered there is silently discarded (README "The
   // Fall-day-7 exception is a fix, not cosmetics").
   const isFallDay7 = state.season === 'Fall' && state.day === 7;
-  const exchangeApplies = isLastDayOfPhase(state.day) && !isFallDay7;
+  const exchangeApplies = exchangeToday(state);
   const outgoingWeatherName = activeWeatherName(state);
   const outgoingWeatherEffect = activeWeatherEffect(state);
   const snowAdHocAvailable = !exchangeApplies && !isFallDay7 && outgoingWeatherName === 'Snow' && state.phase === 3;
@@ -355,21 +364,27 @@ export function TurnControls({
   }
   const header = computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges);
 
-  // The Egg Exchange amounts aren't passed along: app.js reads everyone's
-  // latest when the day is saved, in case one just changed.
+  // Everyone else's Egg Exchange amounts aren't passed along: app.js reads
+  // the latest when the day is saved, in case one just changed.
   function submit() {
-    onSubmitDayEnd({ discardSide: effectiveSide });
+    onSubmitDayEnd({ discardSide: effectiveSide, myEggs: draft ?? undefined });
   }
 
   const rows = exchangeApplies
-    ? state.players.filter((p) => p.alive).map((p) => exchangeRowInfo(p, { myPlayerId, playerNames, pendingExchanges, outgoingWeatherEffect, outgoingWeatherName }))
+    ? state.players.filter((p) => p.alive).map((p) => exchangeRowInfo(p, { state, myPlayerId, playerNames, pendingExchanges, draft }))
     : [];
-  const notSet = rows.filter((r) => !r.mine && r.tagClass === 'deciding');
-  // A player who never sets an amount is implicitly trading nothing — the
-  // absent case reads as "still deciding" for everyone else's benefit, but
-  // must never gate the table (README footer note: "an AFK player must not
-  // be able to stall the table").
-  const waitNote = exchangeApplies && notSet.length > 0 ? `${notSet[0].name} hasn't set theirs yet — you can still advance.` : '';
+  // The day waits until everyone has chosen their eggs. Someone who has
+  // walked away can't stall the table: the last player can skip them.
+  const waitingFor = stillChoosing(state, pendingExchanges, lastPlayerId, skipped);
+  const isWaitingForMe = waitingFor.some((p) => p.id === myPlayerId);
+  const nextName = waitingFor.length > 0 ? (playerNames?.[waitingFor[0].id] ?? waitingFor[0].id) : null;
+  const waitNote = isWaitingForMe
+    ? 'Set your eggs above, then press Done.'
+    : waitingFor.length > 1
+      ? `Waiting for ${nextName} and ${waitingFor.length - 1} more to choose their eggs.`
+      : waitingFor.length === 1
+        ? `Waiting for ${nextName} to choose their eggs.`
+        : '';
 
   const exchangeBonus = outgoingWeatherEffect?.eggExchangeBonusFoodIfParticipating ?? 0;
   const exchangeSkips = !!outgoingWeatherEffect?.skipNextEggExchange;
@@ -448,7 +463,7 @@ export function TurnControls({
                     `}
 
                     <div class="egg-exchange-rows">
-                      ${rows.map((info) => html`<${EggExchangeRow} info=${info} onSetExchangeAmount=${onSetExchangeAmount} />`)}
+                      ${rows.map((info) => html`<${EggExchangeRow} key=${info.player.id} info=${info} onAmount=${setDraft} onDone=${isDecider ? null : (amount) => onSetExchangeAmount(info.player.id, amount)} />`)}
                     </div>
                     ${footnoteParts.length > 0 && html`<div class="egg-exchange-footnote">${footnoteParts.join(' ')}</div>`}
                   </div>
@@ -483,7 +498,10 @@ export function TurnControls({
                   ? html`<button type="button" class="dossier-btn-secondary" onClick=${onCancel}>Back to board</button>`
                   : html`<button type="button" class="dossier-btn-secondary" onClick=${onEndGame}>End game</button>`}
                 <span class="dossier-footer-note">${waitNote}</span>
-                <button type="button" class="dossier-btn-confirm" disabled=${!canAct} onClick=${submit}>Confirm and advance</button>
+                ${canAct &&
+                waitingFor.length > 0 &&
+                html`<button type="button" class="dossier-btn-secondary" onClick=${() => setSkipped([...skipped, waitingFor[0].id])}>Skip ${nextName}</button>`}
+                <button type="button" class="dossier-btn-confirm" disabled=${!canAct || waitingFor.length > 0} onClick=${submit}>Confirm and advance</button>
               </div>
             `
           : html`

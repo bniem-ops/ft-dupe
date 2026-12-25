@@ -24,12 +24,6 @@ export const PLAYER_COLORS = ['#a8332a', '#2a6b91', '#3f7a48', '#6a4a6e', '#b882
 // The five outer-plus-Coop entries carry w/h too — these are the painted
 // ovals themselves (where player tokens land and the Move target you click
 // sits), sized and positioned to match 4a/4b exactly.
-// The board art's own aspect ratio (native ~1155x912) — matches
-// `.board.board-photo`'s CSS `aspect-ratio`. Exported so mobile's
-// place-focus zoom (mobilePlay.js) can compute pixel dimensions for an
-// oversized render of this same board without duplicating the ratio.
-export const BOARD_ASPECT_RATIO = 1155 / 912;
-
 // Oval heights bumped +1 across all five (docs/design-handoff: painterly,
 // 5c: "9.5%, up from 8.5%") — the new painted peg tokens are taller than
 // the old 26-30px circles they replace, so every oval that can hold one
@@ -127,21 +121,6 @@ export const LOCATION_ANCHOR_KEY = {
 
 function anchorStyle(anchor) {
   return { left: `${anchor.x}%`, top: `${anchor.y}%`, transform: 'translate(-50%,-50%)' };
-}
-
-// Mobile "place focus" (design mockup 7b): rather than cropping a second
-// copy of the board image, render the same Board component at
-// `zoomFactor`x its normal size and translate it inside a small
-// overflow:hidden viewport so `anchor` ends up centered — the same
-// technique the mockup's own markup uses (an oversized absolutely-
-// positioned inner container, translated into place). Board itself is
-// untouched; this only computes the numbers for the wrapper around it.
-export function boardZoomFrame(anchor, viewport, zoomFactor) {
-  const width = viewport.width * zoomFactor;
-  const height = width / BOARD_ASPECT_RATIO;
-  const left = -((anchor.x / 100) * width - viewport.width / 2);
-  const top = -((anchor.y / 100) * height - viewport.height / 2);
-  return { width, height, left, top };
 }
 
 function slotStyle(anchorKey) {
