@@ -25,8 +25,11 @@ import { Lobby } from './components/lobby.js';
 import { ChickenDraft } from './components/chickenDraft.js';
 import { remoteSession, viewFromDoc } from './remoteSession.js';
 import { createSaveQueue, assertSameTurn, assertSameGrub, assertSameChoice, newLogEntries, attackId } from './saveQueue.js';
-import { Board, playerColor } from './components/board.js';
-import { PlayerPanel, AvatarStrip } from './components/playerPanel.js';
+import { Board } from './components/board.js';
+import { BoardStrip } from './components/boardStrip.js';
+import { TopBar } from './components/topBar.js';
+import { Nudge, wherePressed } from './components/nudge.js';
+import { PlayerPanel } from './components/playerPanel.js';
 import { ActionBar } from './components/actionBar.js';
 import { TurnControls } from './components/turnControls.js';
 import { ProductionReveal } from './components/productionReveal.js';
@@ -46,7 +49,8 @@ import { EffectsControls } from './components/effectsControls.js';
 import { TurnCue } from './components/turnCue.js';
 import { Ambience } from './components/ambience.js';
 import { useReactions, ReactButton, ReactionRow, ReactionBubbles } from './components/reactions.js';
-import { turnLabel, isMyTurn } from './turnCue.js';
+import { shutBy } from './rules.js';
+import { plainProblem } from './plainProblem.js';
 import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
 import { productionResult, readStep, findSmallMoves, pendingGains } from './smallMoves.js';
 import { hold, releaseAll } from './shownCounts.js';
@@ -58,8 +62,6 @@ import { preload, upcomingArt } from './preload.js';
 import { chickenImagePath } from './chickenArt.js';
 import { predatorImagePath } from './predatorArt.js';
 import { monogram } from './cardVisuals.js';
-
-const SEASON_ORDER = ['Spring', 'Summer', 'Fall'];
 
 const SESSION_STORAGE_KEY = 'flockSessionCode';
 // How long a refresh waits to hear about its saved game before offering the
@@ -275,7 +277,12 @@ function buildDayEndReveal(before, discardSide, exchanges, after) {
 function App() {
   const [screen, setScreen] = useState(() => (remoteSession.isConfigured() && readStoredSessionCode() ? 'loading' : 'entry'));
   const [gameState, setGameState] = useState(null);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // before the game starts
+  // During the game: { text, at, key }, a note about something that couldn't
+  // be done (components/nudge.js).
+  const [nudge, setNudge] = useState(null);
+  const say = (text, at) => setNudge({ text, at, key: Math.random() });
+  const refuse = (text) => say(text, wherePressed());
   const [dayEndPending, setDayEndPending] = useState(false);
   // { [playerId]: amount } — each player's own Egg Exchange amount for the
   // day-end dossier, synced via Firestore so it isn't just local state only
@@ -296,8 +303,8 @@ function App() {
   // A phone gets screens of its own (mobilePlay.js and the other mobile*.js)
   // instead of the board and its panels.
   const phone = usePhone();
-  // Desktop-only UI state (≥901px — see styles.css's .gs-side-panel/
-  // .avatar-strip). Purely local presentation state, not synced.
+  // Computer only: hides the left column. Local presentation state, not
+  // synced.
   const [tableView, setTableView] = useState(false);
   // The How to Play reference — purely local presentation state, every
   // device opens its own copy, nothing to sync.
@@ -431,10 +438,10 @@ function App() {
     setPendingPick(null);
     // The action truly didn't happen, so doing it again deserves its scene.
     if (outran) playedRef.current.clear();
-    setError(
+    say(
       outran
-        ? `Someone else acted first, so your last action didn't count: ${e.message}. Check the board and try again.`
-        : "Your last action may not have saved. Check your connection, then check the board before trying it again.",
+        ? `Someone else acted first, so your last action didn’t count. ${plainProblem(e.message, playerNames, myPlayerId)} Check the board and try again.`
+        : 'Your last action may not have saved. Check your connection, then check the board before trying it again.',
     );
   }
   useEffect(() => {
@@ -543,6 +550,7 @@ function App() {
   // the live game board).
   useEffect(() => {
     setError(null);
+    setNudge(null);
   }, [screen]);
 
   // Once every seat has chosen a chicken, the host (only) builds the real
@@ -597,9 +605,9 @@ function App() {
   function submitChange(change) {
     try {
       saveQueueRef.current.submit(change);
-      setError(null);
+      setNudge(null);
     } catch (e) {
-      setError(e.message);
+      refuse(plainProblem(e.message, playerNames, myPlayerId));
     }
   }
 
@@ -707,7 +715,7 @@ function App() {
   // remoteSession.setPendingExchange), so there's nothing to race.
   function handleSetExchangeAmount(playerId, amount) {
     setPendingExchangesState((prev) => ({ ...prev, [playerId]: amount }));
-    remoteSession.setPendingExchange(sessionCode, playerId, amount).catch((e) => setError(e.message));
+    remoteSession.setPendingExchange(sessionCode, playerId, amount).catch(() => say('Your eggs may not have been counted. Check your connection and choose again.'));
   }
 
   function handleUseExtraAction(playerId) {
@@ -1043,9 +1051,7 @@ function App() {
   // Discrepancy" entries). Falls back to currentPlayer if myPlayerId isn't
   // a real seat (local/no-session contexts, same tolerance canAct already has).
   const myPlayer = gameState.players.find((p) => p.id === myPlayerId) ?? currentPlayer;
-  const opponents = gameState.players.filter((p) => p.id !== myPlayer.id);
-  // Full history, newest first — the rail panel is a persistent scrollable
-  // log now (not a small popup), so there's no reason to cap it.
+  // Full history, newest first.
   // An attack's own action entry says less than the outcome logged just
   // before it, so only games started before outcomes existed still show it.
   const recentLog = gameState.actionLog
@@ -1059,8 +1065,7 @@ function App() {
     state=${gameState}
     player=${currentPlayer}
     dispatch=${dispatch}
-    onEndTurn=${handleEndTurn}
-    onUseExtraAction=${() => handleUseExtraAction(currentPlayer.id)}
+    onRefuse=${refuse}
     pendingPick=${pendingPick}
     setPendingPick=${setPendingPick}
     myPlayerId=${myPlayerId}
@@ -1073,13 +1078,11 @@ function App() {
   // turn it currently is (currentPlayer) exactly like the old dockPanel()+
   // actionBar() split did.
   const sidebarPanel = () => html`<${PlayerPanel}
-    variant="sidebar"
     player=${myPlayer}
     currentPlayer=${currentPlayer}
-    isCurrent=${myPlayer.id === currentPlayerId}
     state=${gameState}
     dispatch=${dispatch}
-    pendingPick=${pendingPick}
+    onRefuse=${refuse}
     setPendingPick=${setPendingPick}
     myPlayerId=${myPlayerId}
     displayName=${playerNames[myPlayer.id] ?? myPlayer.id}
@@ -1090,6 +1093,48 @@ function App() {
       ? html`<${ProductionReveal} player=${currentPlayer} dispatch=${dispatch} myPlayerId=${myPlayerId} />`
       : actionBar()}
   />`;
+
+  // Picking something on the board. `ask` is what the board says; `placePick`
+  // is set when it's one of the places. Being thrown out comes before
+  // anything else, and there's no way around it.
+  const cancel = () => setPendingPick(null);
+  function boardPick() {
+    if (myPlayer.alive && myPlayer.pendingForcedRelocation) {
+      return {
+        ask: { title: 'Weasma and Clawnk forced you out!', sub: 'Click where you land.' },
+        placePick: { from: myPlayer.location, onPick: (destination) => dispatch({ type: 'completeForcedRelocation', playerId: myPlayer.id, destination }) },
+      };
+    }
+    if (pendingPick?.type === 'move' || pendingPick?.type === 'place') {
+      const free = pendingPick.type === 'place';
+      const mover = gameState.players.find((p) => p.id === (free ? pendingPick.moverId : pendingPick.playerId));
+      const shut = (place) => {
+        const weather = shutBy(gameState, mover, place);
+        return weather && (mover.location === 'Coop' ? `You can’t leave the Coop while ${weather} lasts.` : `You can’t go to ${place} while ${weather} lasts.`);
+      };
+      return {
+        ask: { title: free ? pendingPick.title : 'Where to?', sub: free ? pendingPick.sub : 'Click a place. It takes 1 action.', onCancel: cancel },
+        placePick: {
+          from: mover.location,
+          closed: free ? undefined : shut, // weather only stops the Move action itself
+          onPick: (destination) => {
+            dispatch(free ? { ...pendingPick.action, destination } : { type: 'move', playerId: mover.id, destination });
+            cancel();
+          },
+        },
+      };
+    }
+    if (pendingPick?.step === 'target') {
+      return {
+        ask: {
+          title: pendingPick.type === 'cardTarget' ? 'Use it on what?' : 'Attack what?',
+          sub: pendingPick.actionType === 'useGasMask' ? 'Click a Predator where you are.' : 'Click a Predator or a Grub.',
+          onCancel: cancel,
+        },
+      };
+    }
+    return {};
+  }
 
   // Predator/Grub dossier (design mockup 6a): either committing (Attack
   // armed, a target was just clicked — the dossier is itself the confirm
@@ -1110,7 +1155,7 @@ function App() {
         myPlayerId=${myPlayer.id}
         onDone=${(batch) => setMoveBatches((queue) => queue.filter((b) => b !== batch))}
       />
-      ${error && html`<div class="error-banner" onClick=${() => setError(null)}>${error}</div>`}
+      ${nudge && html`<${Nudge} key=${nudge.key} text=${nudge.text} at=${nudge.at} onClose=${() => setNudge(null)} />`}
       ${dossierTargetId &&
       html`<${phone ? MobileTarget : TargetDossier}
         key=${`${dossierTargetType}-${dossierTargetId}`}
@@ -1166,39 +1211,16 @@ function App() {
             onEndGame=${() => setShowEndGame(true)}
           />`
         : html`
-          <div class="gs-topbar">
-            <span class="gs-title">FLOCK TOGETHER</span>
-            <div class="gs-divider"></div>
-            <div class="gs-season">
-              <span class="gs-season-label">SEASON</span>
-              <div class="season-pills">
-                ${SEASON_ORDER.map((s) => html`<span key=${s} class=${`season-pill ${s === gameState.season ? 'active' : ''}`}>${s.toUpperCase()}</span>`)}
-              </div>
-              <span class="gs-day">Day ${gameState.day} · Phase ${gameState.phase}</span>
-            </div>
-            <div class="gs-divider"></div>
-            <div class="gs-turnorder">
-              ${gameState.turnOrder.map(
-                (id) =>
-                  html`<span
-                    key=${id}
-                    class=${`turn-avatar ${id === currentPlayerId ? 'active' : ''}`}
-                    title=${playerNames[id] ?? id}
-                    style=${{ background: playerColor(gameState, id) }}
-                  >${(playerNames[id] ?? id).slice(0, 2)}</span>`,
-              )}
-              ${together &&
-              html`<span class=${`turn-label ${isMyTurn(gameState, myPlayerId) ? 'is-mine' : ''}`}>${turnLabel(gameState, myPlayerId, playerNames)}</span>`}
-            </div>
-            <div class="gs-spacer"></div>
-            ${reactButton()}
-            <${EffectsControls} />
-            <button type="button" class="howto-icon-btn" title="How to Play" onClick=${() => setShowHowToPlay(true)}>?</button>
-            <button type="button" class="table-view-toggle" onClick=${() => setTableView((v) => !v)}>
-              ⤢ ${tableView ? 'Exit table view' : 'Table view'}
-            </button>
-            <button type="button" class="table-view-toggle" onClick=${() => setShowEndGame(true)}>End game</button>
-          </div>
+          <${TopBar}
+            state=${gameState}
+            myPlayerId=${myPlayer.id}
+            playerNames=${playerNames}
+            reactButton=${reactButton()}
+            tableView=${tableView}
+            onTableView=${() => setTableView((v) => !v)}
+            onHowToPlay=${() => setShowHowToPlay(true)}
+            onEndGame=${() => setShowEndGame(true)}
+          />
           <div class="gs-mid">
             ${!tableView && html`<div class="gs-side-panel">${sidebarPanel()}</div>`}
             <div class="gs-board">
@@ -1207,31 +1229,15 @@ function App() {
                 dispatch=${dispatch}
                 pendingPick=${pendingPick}
                 setPendingPick=${setPendingPick}
+                ...${boardPick()}
+                onRefuse=${refuse}
                 playerNames=${playerNames}
                 hereLocation=${myPlayer.location}
                 onInspectTarget=${(targetType, targetId) => setInspectingTarget({ targetType, targetId })}
-              />
+              >
+                <${BoardStrip} state=${gameState} lines=${recentLog.map((a) => formatLogEntry(a, playerNames))} />
+              <//>
             </div>
-            ${!tableView &&
-            html`<div class="right-rail">
-              ${opponents.length > 0 &&
-              html`<${AvatarStrip}
-                opponents=${opponents}
-                currentPlayerId=${currentPlayerId}
-                state=${gameState}
-                dispatch=${dispatch}
-                pendingPick=${pendingPick}
-                setPendingPick=${setPendingPick}
-                myPlayerId=${myPlayerId}
-                playerNames=${playerNames}
-              />`}
-              <div class="log-rail">
-                <div class="log-rail-title">LOG</div>
-                <div class="log-rail-entries">
-                  ${recentLog.map((a, i) => html`<div key=${i} class="log-rail-entry">${formatLogEntry(a, playerNames)}</div>`)}
-                </div>
-              </div>
-            </div>`}
           </div>
           `}
       <${TurnCue} state=${gameState} myPlayerId=${myPlayerId} ready=${!nextScene && !showFlockIntro && !dayEndPending} />

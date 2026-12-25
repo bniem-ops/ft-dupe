@@ -10,7 +10,8 @@ import { grubImagePath } from '../grubArt.js';
 import { chickenImagePath } from '../chickenArt.js';
 import { forcedDiscardSide, revealIntroLine, buildLedgerLines, WeatherCard } from './turnControls.js';
 import { EggSwap } from './mobileEggs.js';
-import { Icon, Art, Screen, faceUpGrub } from './mobileParts.js';
+import { faceUpGrub } from '../targets.js';
+import { Icon, Art, Screen } from './mobileParts.js';
 
 const BLOCKED = {
   predator: 'A predator has marked you, so you can’t swap eggs today.',

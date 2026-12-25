@@ -1,5 +1,5 @@
 import { html } from 'htm/preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   findChicken,
   loadBonusCards,
@@ -8,26 +8,15 @@ import {
   BONUS_CARD_EFFECTS,
   GRUB_REWARDS,
   PREDATOR_LOOT,
-  OUTSIDE_LOCATIONS,
   activeWeatherName,
   seasonCardList,
 } from '../engine.js';
 import { HEART } from './mobileParts.js';
-import { monogram } from '../cardVisuals.js';
-import { playerColor } from './board.js';
-import { chickenImagePath } from '../chickenArt.js';
+import { chickenImagePath, stageWord } from '../chickenArt.js';
+import { useShortWindow } from '../phone.js';
 import { TargetChipRow, AmountPicker } from './actionBar.js';
 import { Egg } from './opening.js';
 import { useShownPlayer } from '../shownCounts.js';
-
-// A card's identity in hand — same "card anatomy" language as the board's
-// full card plates (board.js), just collapsed to a monogram chip since a
-// hand list has no room for the full frame.
-function CardChip({ kind, name }) {
-  return html`<span class=${`card-chip kind-${kind}`}>${monogram(name)}</span>`;
-}
-
-const ALL_LOCATIONS = ['Coop', ...OUTSIDE_LOCATIONS];
 
 // Drawn, not typed: phones show ❤ as a picture that's always red, so a lost
 // heart looked the same as one still there.
@@ -80,88 +69,11 @@ export function cardInputShape(effect) {
   };
 }
 
-// Play button + whatever inline option/target/amount pickers the specific
-// card needs, reusing the same dispatch/pendingPick plumbing actionBar.js
-// and board.js already use for Move/Attack. `onPickEnemy` hands off to a
-// board click (same pattern as Attack's target step) since a Predator/Grub
-// target can't be chosen from a dropdown here.
-function PlayCardControls({ effect, selfId, otherPlayers, playerNames, remainingCards, onPlay, onPickEnemy }) {
-  const shape = cardInputShape(effect);
-  const [option, setOption] = useState(1);
-  const [targetPlayerId, setTargetPlayerId] = useState('');
-  const [amount, setAmount] = useState(1);
-  const [discardExtraCardIndex, setDiscardExtraCardIndex] = useState('');
-  const [abilityStage, setAbilityStage] = useState(1);
-  const [copiedCardIndex, setCopiedCardIndex] = useState('');
-
-  if (!effect) return html`<span class="ref-text">(not yet implemented)</span>`;
-
-  const targetPlayer = otherPlayers.find((p) => p.id === targetPlayerId);
-  const blockedOnTeammate = shape.needsTeammate && !targetPlayerId;
-  const blockedOnDiscard = shape.needsExtraCardDiscard && option === 2 && discardExtraCardIndex === '';
-  const blockedOnCopiedCard = shape.needsCopiedCard && copiedCardIndex === '';
-
-  function play() {
-    const params = {
-      option: shape.needsOption ? option : undefined,
-      targetPlayerId: shape.needsTeammate ? targetPlayerId || undefined : undefined,
-      amount: shape.needsAmount ? amount : shape.needsAbilityStage ? abilityStage : undefined,
-      discardExtraCardIndex: shape.needsExtraCardDiscard && option === 2
-        ? Number(discardExtraCardIndex)
-        : shape.needsCopiedCard && copiedCardIndex !== ''
-          ? Number(copiedCardIndex)
-          : undefined,
-    };
-    if (shape.needsEnemy) onPickEnemy(params);
-    else onPlay(params);
-  }
-
-  return html`
-    <span class="card-controls">
-      ${shape.needsOption &&
-      html`<select onChange=${(e) => setOption(Number(e.target.value))} value=${option}>
-        <option value="1">Option 1</option>
-        <option value="2">Option 2</option>
-      </select>`}
-      ${shape.needsTeammate &&
-      html`<select onChange=${(e) => setTargetPlayerId(e.target.value)} value=${targetPlayerId}>
-        <option value="">${shape.allowSelfAsTarget ? 'Target…' : 'Teammate…'}</option>
-        ${shape.allowSelfAsTarget && html`<option value=${selfId}>Myself</option>`}
-        ${otherPlayers.map((p) => html`<option key=${p.id} value=${p.id}>${playerNames?.[p.id] ?? p.id}</option>`)}
-      </select>`}
-      ${shape.needsAbilityStage &&
-      html`<select onChange=${(e) => setAbilityStage(Number(e.target.value))} value=${abilityStage}>
-        ${Array.from({ length: targetPlayer?.stage ?? 1 }, (_, i) => i + 1).map(
-          (s) => html`<option key=${s} value=${s}>Stage ${s} ability</option>`,
-        )}
-      </select>`}
-      ${shape.needsCopiedCard &&
-      html`<select onChange=${(e) => setCopiedCardIndex(e.target.value)} value=${copiedCardIndex}>
-        <option value="">Copy which card…</option>
-        ${(targetPlayer?.bonusCardHand ?? []).map(
-          (cardId, i) => html`<option key=${i} value=${i}>${loadBonusCards()[cardId]?.shorthand ?? '?'}</option>`,
-        )}
-      </select>`}
-      ${shape.needsAmount &&
-      html`<input type="number" min="1" max=${shape.maxAmount} value=${amount} onInput=${(e) => setAmount(Number(e.target.value))} />`}
-      ${shape.needsExtraCardDiscard &&
-      option === 2 &&
-      html`<select onChange=${(e) => setDiscardExtraCardIndex(e.target.value)} value=${discardExtraCardIndex}>
-        <option value="">Discard which card…</option>
-        ${remainingCards.map((c) => html`<option key=${c.index} value=${c.index}>${c.label}</option>`)}
-      </select>`}
-      <button type="button" disabled=${blockedOnTeammate || blockedOnDiscard || blockedOnCopiedCard} onClick=${play}>
-        ${shape.needsEnemy ? 'Play (pick target on board)' : 'Play'}
-      </button>
-    </span>
-  `;
-}
-
-// Left rail redesign's "play prompt" (design 7a) — same cardInputShape()
-// logic as PlayCardControls above, restyled with the themed TargetChipRow /
-// AmountPicker controls instead of <select>/<input type=number>, per the
-// handoff's "render its controls inside this prompt using the existing
-// themed controls" instruction. Bonus/Grub cards only — Loot drops have
+// Left rail redesign's "play prompt" (design 7a): Play plus whatever
+// option/target/amount pickers the card needs (cardInputShape), using the
+// themed TargetChipRow / AmountPicker controls. `onPickEnemy` hands off to a
+// board click, since a Predator/Grub target can't be chosen from here.
+// Bonus/Grub cards only — Loot drops have
 // their own bespoke pickers (StashControls etc. below) that keep their
 // native inputs and are wrapped in this same shell by the caller.
 function RailPlayPrompt({ title, body, effect, selfId, otherPlayers, playerNames, remainingCards, onPlay, onPickEnemy, onCancel }) {
@@ -294,20 +206,15 @@ function CaveHoardControls({ otherPlayers, playerNames, onUse }) {
 }
 
 // Secret Tunnels: free Move for yourself or a nearby player, to any location.
-function SecretTunnelsControls({ otherPlayers, playerNames, onUse }) {
-  const [targetPlayerId, setTargetPlayerId] = useState('');
-  const [destination, setDestination] = useState(ALL_LOCATIONS[0]);
+function SecretTunnelsControls({ myId, otherPlayers, playerNames, onPick }) {
+  const [moverId, setMoverId] = useState(myId);
   return html`
-    <span class="card-controls">
-      <select onChange=${(e) => setTargetPlayerId(e.target.value)} value=${targetPlayerId}>
-        <option value="">Move myself</option>
-        ${otherPlayers.map((p) => html`<option key=${p.id} value=${p.id}>Move ${playerNames?.[p.id] ?? p.id}</option>`)}
-      </select>
-      <select onChange=${(e) => setDestination(e.target.value)} value=${destination}>
-        ${ALL_LOCATIONS.map((loc) => html`<option key=${loc} value=${loc}>${loc}</option>`)}
-      </select>
-      <button type="button" onClick=${() => onUse(destination, targetPlayerId || undefined)}>Use Secret Tunnels</button>
-    </span>
+    <${TargetChipRow}
+      candidates=${[{ id: myId, label: 'Myself' }, ...otherPlayers.map((p) => ({ id: p.id, label: playerNames?.[p.id] ?? p.id }))]}
+      selected=${moverId}
+      onSelect=${setMoverId}
+    />
+    <button type="button" onClick=${() => onPick(moverId)}>Pick the place on the board</button>
   `;
 }
 
@@ -335,36 +242,6 @@ function PortableHouseControls({ myId, nearbyOtherPlayers, playerNames, onUse })
         ${nearbyOtherPlayers.map((p) => html`<option key=${p.id} value=${p.id}>For ${playerNames?.[p.id] ?? p.id}</option>`)}
       </select>
       <button type="button" onClick=${() => onUse(targetPlayerId)}>Use Portable House</button>
-    </span>
-  `;
-}
-
-// "Move everyone for free" Bonus Card: each granted player picks their own destination.
-function FreeMoveGrantControls({ onUse }) {
-  const [destination, setDestination] = useState(ALL_LOCATIONS[0]);
-  return html`
-    <span class="card-controls">
-      <span class="ref-text">Free Move available:</span>
-      <select onChange=${(e) => setDestination(e.target.value)} value=${destination}>
-        ${ALL_LOCATIONS.map((loc) => html`<option key=${loc} value=${loc}>${loc}</option>`)}
-      </select>
-      <button type="button" onClick=${() => onUse(destination)}>Move (free)</button>
-    </span>
-  `;
-}
-
-// Weasma and Clawnk: "pick your destination" — your own choice of where
-// you're forced out to, any location other than the one you're in now.
-function ForcedRelocationControls({ currentLocation, onUse }) {
-  const options = ALL_LOCATIONS.filter((loc) => loc !== currentLocation);
-  const [destination, setDestination] = useState(options[0]);
-  return html`
-    <span class="card-controls">
-      <span class="ref-text">Weasma and Clawnk forced you out — pick where you go:</span>
-      <select onChange=${(e) => setDestination(e.target.value)} value=${destination}>
-        ${options.map((loc) => html`<option key=${loc} value=${loc}>${loc}</option>`)}
-      </select>
-      <button type="button" onClick=${() => onUse(destination)}>Move</button>
     </span>
   `;
 }
@@ -412,44 +289,102 @@ function Store({ kind, count }) {
   `;
 }
 
-export function PlayerPanel({
-  player,
-  isCurrent,
-  state,
-  dispatch,
-  pendingPick,
-  setPendingPick,
-  myPlayerId,
-  displayName,
-  playerNames,
-  variant = 'rail',
-  // variant="sidebar" only (left rail redesign, design 7a) — the action
-  // grid/special-abilities/End Turn control the CURRENT turn's player, not
-  // necessarily this panel's own `player` (=myPlayer in a remote session
-  // watching someone else's turn), so those are passed in rather than
-  // derived from `player` here — same split app.js already had between
-  // dockPanel()'s player and actionBar()'s player.
-  currentPlayer,
-  onEndTurn,
-  onUseExtraAction,
-  actionsSlot,
-}) {
+// Every stage's ability, always open: what a chicken can do is worth seeing
+// at a glance, whoever's it is.
+function AbilityCards({ player, hereLabel }) {
+  const { stages } = findChicken(player.chickenName);
+  const { mealsToNext } = stages.find((s) => s.stage === player.stage);
+  const note = (stage) => {
+    if (stage === player.stage) return hereLabel;
+    const left = mealsToNext - player.mealCounter;
+    return stage === player.stage + 1 && left > 0 ? `${left} more ${left === 1 ? 'meal' : 'meals'}` : '';
+  };
+  return html`
+    <div class="ability-cards">
+      ${stages.map(
+        (s) => html`
+          <div key=${s.stage} class=${`ability-card ${s.stage === player.stage ? 'is-now' : s.stage > player.stage ? 'is-later' : ''}`}>
+            <div class="ability-card-head"><span>Stage ${s.stage} · ${stageWord(player.chickenName, s.stage)}</span><i>${note(s.stage)}</i></div>
+            ${s.abilities.map((a, i) => html`<p key=${i}>${a.name ? html`<b>${a.name}</b> — ` : ''}${a.text}</p>`)}
+          </div>
+        `,
+      )}
+    </div>
+  `;
+}
+
+function Portrait({ player, label, children }) {
   const chicken = findChicken(player.chickenName);
-  const stageData = chicken.stages.find((s) => s.stage === player.stage);
+  const art = chickenImagePath(player.chickenName, player.stage);
+  return html`
+    <div class="rail-hero">
+      ${art && html`<img class="rail-hero-img" key=${art} src=${art} alt=${chicken.name} onError=${(e) => { e.currentTarget.style.display = 'none'; }} />`}
+      <div class="rail-hero-scrim">
+        <div class="rail-hero-name">${label}${!player.alive ? ' (out)' : ''}</div>
+        <div class="rail-hero-breed">${chicken.name}, ${stageWord(player.chickenName, player.stage).toLowerCase()}</div>
+        ${children}
+      </div>
+    </div>
+  `;
+}
+
+// What else a player should know about their own weather. Mudslide deals
+// everyone a card of their own, which the board's card doesn't show.
+function PersonalWeather({ state, player }) {
+  const own = player.personalWeatherOverride;
+  if (!own) return null;
+  const card = seasonCardList(own.season.toLowerCase(), state.config.eggspansion)[own.cardIndex];
+  return html`<div class="ref-text">Own weather (Mudslide): <strong>${card.name}</strong> — ${card.effect}</div>`;
+}
+
+// Another player's chicken, opened from their name in the top bar.
+export function Teammate({ player, state, displayName, onClose }) {
+  const { mealsToNext } = findChicken(player.chickenName).stages.find((s) => s.stage === player.stage);
+  const cards = [
+    ...player.bonusCardHand.map((id) => ['bonus', loadBonusCards()[id]?.shorthand]),
+    ...player.grubHand.map((held) => ['grub', loadGrubCards()[held.cardId]?.name]),
+    ...player.lootDrops.map((name) => ['loot', name]),
+  ];
+  return html`
+    <section class="teammate" aria-label=${displayName}>
+      <${Portrait} player=${player} label=${displayName}>
+        <${Hearts} health=${player.health} maxHealth=${player.maxHealth} onArt=${true} />
+      <//>
+      <button type="button" class="panel-close" aria-label="Close" onClick=${onClose}>✕</button>
+      <div class="teammate-body">
+        <div class="teammate-facts">
+          📍 ${player.location} · 👊 ${player.attackStrength} · ${mealsToNext ? `${player.mealCounter} of ${mealsToNext} meals` : 'fully grown'} ·${' '}
+          ${player.extraActionTokenAvailable ? '🔥 ready' : '💨 spent'}
+        </div>
+        <${PersonalWeather} state=${state} player=${player} />
+        <${AbilityCards} player=${player} hereLabel=${`${displayName} is here`} />
+        ${cards.length > 0
+          ? html`<div class="teammate-cards">${cards.map(([kind, name], i) => html`<span key=${i} class=${`kind-${kind}`}>${name}</span>`)}</div>`
+          : html`<div class="ref-text">No cards in hand</div>`}
+      </div>
+    </section>
+  `;
+}
+
+const HAND_KINDS = [
+  ['bonus', 'Bonus'],
+  ['grub', 'Grub'],
+  ['loot', 'Loot'],
+];
+
+// The left column: this device's own chicken. The action grid, the extra
+// action and End Turn belong to whoever's turn it is (`currentPlayer`), so
+// watching someone else's turn still shows your own numbers and cards.
+export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick, myPlayerId, displayName, playerNames, currentPlayer, onEndTurn, onUseExtraAction, actionsSlot }) {
+  const { mealsToNext } = findChicken(player.chickenName).stages.find((s) => s.stage === player.stage);
   const otherPlayers = state.players.filter((p) => p.id !== player.id && p.alive);
   const nearbyOtherPlayers = otherPlayers.filter((p) => p.location === player.location);
   // Bonus/Grub cards and revival choices are playable "any time" in the
   // engine (not turn-gated), so in a remote session each device may only
   // act on its own panel — same canAct nicety as actionBar.js.
   const canAct = myPlayerId == null || myPlayerId === player.id;
+  const canActAsTurnPlayer = myPlayerId == null || myPlayerId === currentPlayer.id;
   const label = displayName ?? player.id;
-  // Mudslide: the board's weather card shows the shared Mudslide card
-  // itself, not what any one player is actually experiencing — this is
-  // the one place a player's *personal* card (dealt while Mudslide is
-  // active, in effect until it's replaced) needs to be visible.
-  const personalWeatherCard = player.personalWeatherOverride
-    ? seasonCardList(player.personalWeatherOverride.season.toLowerCase(), state.config.eggspansion)[player.personalWeatherOverride.cardIndex]
-    : null;
   // core_rules.md never spells out a discard rule — the table's reading is
   // you can only discard once your hand actually exceeds the limit (never
   // proactively), and it's free. So the control only appears here, not a
@@ -457,23 +392,19 @@ export function PlayerPanel({
   const overBonusCardHandLimit = !player.permanentNoBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
 
   const shown = useShownPlayer(player);
-  // variant="sidebar" only. armedCardId is keyed `${kind}-${handIndex}` so a
-  // Bonus card and a Grub card can never collide despite both starting
-  // their indices at 0. Reset whenever the armed card itself changes so a
-  // stale option/target/amount never leaks into the next card's prompt.
+  // Keyed `${kind}-${handIndex}` so a Bonus card and a Grub card can never
+  // collide despite both starting their indices at 0.
   const [armedCardId, setArmedCardId] = useState(null);
-  const [openAbilityStage, setOpenAbilityStage] = useState(player.stage);
-
-  const hasUrgentPending =
-    !!player.pendingRevivalChoices ||
-    !!player.pendingFreeMove ||
-    !!player.pendingForcedRelocation ||
-    (activeWeatherName(state) === 'Snow' && state.phase === 3) ||
-    (state.boardEggs?.[player.location] ?? 0) > 0;
+  // In a short window the hand folds up into three piles, one open at a time.
+  const short = useShortWindow();
+  const [openPile, setOpenPile] = useState(null);
+  const promptRef = useRef(null);
+  useEffect(() => {
+    if (armedCardId) promptRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [armedCardId]);
 
   const pendingBlock = html`
-    ${personalWeatherCard &&
-    html`<div class="ref-text">Your weather (Mudslide): <strong>${personalWeatherCard.name}</strong> — ${personalWeatherCard.effect}</div>`}
+    <${PersonalWeather} state=${state} player=${player} />
     ${player.pendingRevivalChoices &&
     html`<div class="dock-pending revival-choice">
       <strong>Choose your chicken to rejoin (as a Chick):</strong>
@@ -492,14 +423,14 @@ export function PlayerPanel({
     </div>`}
     ${canAct &&
     player.pendingFreeMove &&
-    html`<div class="dock-pending"><${FreeMoveGrantControls} onUse=${(destination) => dispatch({ type: 'useFreeMoveGrant', playerId: player.id, destination })} /></div>`}
-    ${canAct &&
-    player.pendingForcedRelocation &&
     html`<div class="dock-pending">
-      <${ForcedRelocationControls}
-        currentLocation=${player.location}
-        onUse=${(destination) => dispatch({ type: 'completeForcedRelocation', playerId: player.id, destination })}
-      />
+      <button
+        type="button"
+        onClick=${() =>
+          setPendingPick({ type: 'place', title: 'Your free move', sub: 'Click where you want to go.', moverId: player.id, action: { type: 'useFreeMoveGrant', playerId: player.id } })}
+      >
+        Take your free move
+      </button>
     </div>`}
     ${canAct &&
     activeWeatherName(state) === 'Snow' &&
@@ -514,565 +445,315 @@ export function PlayerPanel({
     </div>`}
   `;
 
-  const traitsTab = html`
-    ${chicken.stages.map(
-      (s) => html`
-        <div key=${s.stage} class=${`notebook-row ${s.stage > player.stage ? 'future' : ''}`}>
-          <div class="row-head">
-            <span class="row-title">Stage ${s.stage} — ${s.label}</span>
-          </div>
-          ${s.abilities.map((a, i) => html`<div key=${i} class="row-text">${a.name ? html`<strong>${a.name}</strong> — ` : ''}${a.text}</div>`)}
-        </div>
-      `,
-    )}
-  `;
-
-  const bonusCardEntries = player.bonusCardHand.map((id, i) => {
-    const card = loadBonusCards()[id];
-    const effect = card?.shorthand ? BONUS_CARD_EFFECTS[card.shorthand] : undefined;
-    const remainingCards = player.bonusCardHand
-      .filter((_, j) => j !== i)
-      .map((cid, j) => ({ index: j, label: loadBonusCards()[cid]?.shorthand ?? '?' }));
-    return html`
-      <div key=${`bonus-${i}`} class="notebook-row card-row">
-        <${CardChip} kind="bonus" name=${card?.shorthand} />
-        <div class="row-text">${card?.shorthand} — ${card?.description}</div>
-        ${canAct
-          ? html`<${PlayCardControls}
-              effect=${effect}
-              selfId=${player.id}
-              otherPlayers=${otherPlayers}
-              playerNames=${playerNames}
-              remainingCards=${remainingCards}
-              onPlay=${(params) => dispatch({ type: 'playBonusCard', playerId: player.id, cardHandIndex: i, ...params })}
-              onPickEnemy=${(params) =>
-                setPendingPick({
-                  type: 'cardTarget',
-                  actionType: 'playBonusCard',
-                  playerId: player.id,
-                  handIndexField: 'cardHandIndex',
-                  handIndex: i,
-                  step: 'target',
-                  extraParams: params,
-                })}
-            />`
-          : html`<span class="ref-text">(waiting for ${label}'s device)</span>`}
-        ${canAct &&
-        overBonusCardHandLimit &&
-        html`<button type="button" onClick=${() => dispatch({ type: 'discardBonusCard', playerId: player.id, cardHandIndex: i })}>Discard</button>`}
-      </div>
-    `;
-  });
-
-  const grubCardEntries = player.grubHand.map((held, i) => {
-    const card = loadGrubCards()[held.cardId];
-    const effect = card?.name ? GRUB_REWARDS[card.name] : undefined;
-    return html`
-      <div key=${`grub-${i}`} class="notebook-row card-row">
-        <${CardChip} kind="grub" name=${card?.name} />
-        <div class="row-text">${card?.name} (${held.currentHealth}/${card?.health}) — Reward: ${card?.reward ?? '—'}</div>
-        ${held.rewardUsed
-          ? html`<span class="ref-text">(Reward used)</span>`
-          : !canAct
-          ? html`<span class="ref-text">(waiting for ${label}'s device)</span>`
-          : html`<${PlayCardControls}
-              effect=${effect}
-              selfId=${player.id}
-              otherPlayers=${otherPlayers}
-              playerNames=${playerNames}
-              remainingCards=${[]}
-              onPlay=${(params) => dispatch({ type: 'useGrubReward', playerId: player.id, grubHandIndex: i, ...params })}
-              onPickEnemy=${(params) =>
-                setPendingPick({
-                  type: 'cardTarget',
-                  actionType: 'useGrubReward',
-                  playerId: player.id,
-                  handIndexField: 'grubHandIndex',
-                  handIndex: i,
-                  step: 'target',
-                  extraParams: params,
-                })}
-            />`}
-      </div>
-    `;
-  });
-
-  const lootEntries = player.lootDrops.map((name, i) => {
-    const loot = PREDATOR_LOOT[name];
-    const remaining = player.lootCharges?.[name] ?? 0;
-    return html`
-      <div key=${`loot-${i}`} class="notebook-row card-row">
-        <div class="row-text">${name} — ${findPredator(name).lootDrop ?? '—'}</div>
-        ${canAct &&
-        loot?.stash &&
-        html`<${StashControls}
-          name=${name}
-          resource=${loot.stash.resource === 'egg' ? 'eggs' : 'food'}
-          remaining=${remaining}
-          otherPlayers=${otherPlayers}
-          playerNames=${playerNames}
-          onCollect=${(amount, targetPlayerId) => dispatch({ type: 'collectFromStash', playerId: player.id, predatorName: name, amount, targetPlayerId })}
-        />`}
-        ${canAct &&
-        loot?.chargedRangedAttack &&
-        html`<span class="card-controls">
-          <span class="ref-text">${remaining} arrows left</span>
-          <button
-            type="button"
-            disabled=${remaining < 1}
-            onClick=${() =>
-              setPendingPick({ type: 'cardTarget', actionType: 'useArrowPack', playerId: player.id, handIndexField: 'unused', step: 'target', extraParams: {} })}
-          >
-            Fire Arrow (pick target on board)
-          </button>
-        </span>`}
-        ${canAct &&
-        loot?.activatableAttackReduction &&
-        html`<span class="card-controls">
-          ${remaining > 0
-            ? html`<button
-                type="button"
-                onClick=${() =>
-                  setPendingPick({ type: 'cardTarget', actionType: 'useGasMask', playerId: player.id, handIndexField: 'unused', step: 'target', extraParams: {} })}
-              >
-                Use Gas Mask (pick Predator on board)
-              </button>`
-            : html`<span class="ref-text">(used)</span>`}
-        </span>`}
-        ${canAct &&
-        loot?.everyoneAtLocationRefreshExtraAction &&
-        html`<button type="button" onClick=${() => dispatch({ type: 'useChamberstick', playerId: player.id })}>Refresh everyone's Token here</button>`}
-        ${canAct &&
-        loot?.freeDrawBonusCardForSelfOrTeammate &&
-        html`<${CaveHoardControls}
-          otherPlayers=${otherPlayers}
-          playerNames=${playerNames}
-          onUse=${(targetPlayerId) => dispatch({ type: 'useCaveHoard', playerId: player.id, targetPlayerId })}
-        />`}
-        ${canAct &&
-        loot?.healEveryoneAtLocation &&
-        html`<button type="button" onClick=${() => dispatch({ type: 'useHealingPoultice', playerId: player.id })}>
-          Heal everyone here ${loot.healEveryoneAtLocation}
-        </button>`}
-        ${canAct &&
-        loot?.freeMoveForSelfOrNearby &&
-        html`<${SecretTunnelsControls}
-          otherPlayers=${otherPlayers}
-          playerNames=${playerNames}
-          onUse=${(destination, targetPlayerId) => dispatch({ type: 'useSecretTunnels', playerId: player.id, destination, targetPlayerId })}
-        />`}
-        ${canAct &&
-        loot?.dungeonKeys &&
-        (remaining > 0
-          ? html`<${DungeonKeysControls}
-              myId=${player.id}
-              nearbyOtherPlayers=${nearbyOtherPlayers}
-              playerNames=${playerNames}
-              onUse=${(targetPlayerId) => dispatch({ type: 'useDungeonKeys', playerId: player.id, targetPlayerId })}
-            />`
-          : html`<span class="ref-text">(used)</span>`)}
-        ${canAct &&
-        loot?.grantsWeatherImmunityForTurn &&
-        html`<${PortableHouseControls}
-          myId=${player.id}
-          nearbyOtherPlayers=${nearbyOtherPlayers}
-          playerNames=${playerNames}
-          onUse=${(targetPlayerId) => dispatch({ type: 'usePortableHouse', playerId: player.id, targetPlayerId })}
-        />`}
-      </div>
-    `;
-  });
-
-  const cardsTab = html`
-    <div class="notebook-row"><span class="row-title">Bonus Cards (${player.bonusCardHand.length}${overBonusCardHandLimit ? ` / ${player.bonusCardHandLimit} — over limit` : ''})</span></div>
-    ${bonusCardEntries}
-    <div class="notebook-row"><span class="row-title">Grub Cards (${player.grubHand.length})</span></div>
-    ${grubCardEntries}
-    <div class="notebook-row"><span class="row-title">Loot Drops (${player.lootDrops.length})</span></div>
-    ${lootEntries}
-  `;
-
-  const vitals = html`
-    <div class="stats-row">
-      <span>🌾 ${player.food}</span>
-      <span>🥚 ${player.eggs}</span>
-      <span>👊 ${player.attackStrength}</span>
-      <span>📍 ${player.location}</span>
-    </div>
-    <div class="meal-counter">Meals: ${player.mealCounter}${stageData?.mealsToNext ? ` / ${stageData.mealsToNext}` : ''}</div>
-    <div class="extra-action">Extra Action Token: ${player.extraActionTokenAvailable ? 'available' : 'used'}</div>
-  `;
-
-  if (variant === 'sidebar') {
-    const art = chickenImagePath(player.chickenName, player.stage);
-    // The action grid / special abilities / End Turn act on whoever's turn
-    // it currently is, not necessarily this panel's own player — mirrors
-    // the existing dockPanel()/actionBar() split in app.js (a remote
-    // viewer's own rail still shows their own resources/cards while
-    // someone else's turn is in progress).
-    const turnPlayer = currentPlayer ?? player;
-    const canActAsTurnPlayer = myPlayerId == null || myPlayerId === turnPlayer.id;
-
-    function armKey(kind, i) {
-      return `${kind}-${i}`;
-    }
-    function toggleArm(key) {
-      setArmedCardId((cur) => (cur === key ? null : key));
-    }
-
-    const handTiles = [];
-    const armedPrompt = { value: null };
-
-    player.bonusCardHand.forEach((id, i) => {
-      const key = armKey('bonus', i);
-      const card = loadBonusCards()[id];
-      const effect = card?.shorthand ? BONUS_CARD_EFFECTS[card.shorthand] : undefined;
-      handTiles.push(html`
-        <button key=${key} type="button" data-spot=${`card:${player.id}:${i}`} class=${`rail-hand-tile kind-bonus ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
-          <span class="rail-hand-kicker">BONUS</span>
-          <span class="rail-hand-name">${card?.shorthand ?? 'Bonus'}</span>
-        </button>
-      `);
-      if (armedCardId === key) {
-        const remainingCards = player.bonusCardHand
-          .filter((_, j) => j !== i)
-          .map((cid, j) => ({ index: j, label: loadBonusCards()[cid]?.shorthand ?? '?' }));
-        armedPrompt.value = !canAct
-          ? html`<div class="rail-play-prompt"><span class="ref-text">(waiting for ${label}'s device)</span></div>`
-          : html`<${RailPlayPrompt}
-              title=${card?.shorthand ?? 'Bonus Card'}
-              body=${card?.description}
-              effect=${effect}
-              selfId=${player.id}
-              otherPlayers=${otherPlayers}
-              playerNames=${playerNames}
-              remainingCards=${remainingCards}
-              onPlay=${(params) => {
-                dispatch({ type: 'playBonusCard', playerId: player.id, cardHandIndex: i, ...params });
-                setArmedCardId(null);
-              }}
-              onPickEnemy=${(params) => {
-                setPendingPick({
-                  type: 'cardTarget',
-                  actionType: 'playBonusCard',
-                  playerId: player.id,
-                  handIndexField: 'cardHandIndex',
-                  handIndex: i,
-                  step: 'target',
-                  extraParams: params,
-                });
-                setArmedCardId(null);
-              }}
-              onCancel=${() => setArmedCardId(null)}
-            />`;
-        if (canAct && overBonusCardHandLimit) {
-          armedPrompt.value = html`${armedPrompt.value}<button type="button" onClick=${() => { dispatch({ type: 'discardBonusCard', playerId: player.id, cardHandIndex: i }); setArmedCardId(null); }}>Discard (over hand limit)</button>`;
-        }
-      }
-    });
-
-    player.grubHand.forEach((held, i) => {
-      const key = armKey('grub', i);
-      const card = loadGrubCards()[held.cardId];
-      const effect = card?.name ? GRUB_REWARDS[card.name] : undefined;
-      handTiles.push(html`
-        <button
-          key=${key}
-          type="button"
-          class=${`rail-hand-tile kind-grub ${armedCardId === key ? 'is-armed' : ''}`}
-          disabled=${held.rewardUsed}
-          onClick=${() => toggleArm(key)}
-        >
-          <span class="rail-hand-kicker">GRUB</span>
-          <span class="rail-hand-name">${card?.name ?? 'Grub'}</span>
-        </button>
-      `);
-      if (armedCardId === key) {
-        armedPrompt.value = !canAct
-          ? html`<div class="rail-play-prompt"><span class="ref-text">(waiting for ${label}'s device)</span></div>`
-          : html`<${RailPlayPrompt}
-              title=${card?.name ?? 'Grub Card'}
-              body=${`(${held.currentHealth}/${card?.health}) — Reward: ${card?.reward ?? '—'}`}
-              effect=${effect}
-              selfId=${player.id}
-              otherPlayers=${otherPlayers}
-              playerNames=${playerNames}
-              remainingCards=${[]}
-              onPlay=${(params) => {
-                dispatch({ type: 'useGrubReward', playerId: player.id, grubHandIndex: i, ...params });
-                setArmedCardId(null);
-              }}
-              onPickEnemy=${(params) => {
-                setPendingPick({
-                  type: 'cardTarget',
-                  actionType: 'useGrubReward',
-                  playerId: player.id,
-                  handIndexField: 'grubHandIndex',
-                  handIndex: i,
-                  step: 'target',
-                  extraParams: params,
-                });
-                setArmedCardId(null);
-              }}
-              onCancel=${() => setArmedCardId(null)}
-            />`;
-      }
-    });
-
-    // Loot drops have their own bespoke pickers (not cardInputShape-driven)
-    // — kept exactly as-is functionally, just wrapped in the same armed-tile
-    // + prompt shell as Bonus/Grub for a consistent tap-to-arm feel.
-    player.lootDrops.forEach((name, i) => {
-      const key = armKey('loot', i);
-      const loot = PREDATOR_LOOT[name];
-      const remaining = player.lootCharges?.[name] ?? 0;
-      handTiles.push(html`
-        <button key=${key} type="button" class=${`rail-hand-tile kind-loot ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
-          <span class="rail-hand-kicker">LOOT</span>
-          <span class="rail-hand-name">${name}</span>
-        </button>
-      `);
-      if (armedCardId === key) {
-        const close = () => setArmedCardId(null);
-        armedPrompt.value = html`
-          <div class="rail-play-prompt">
-            <div class="rail-play-prompt-title">${name}</div>
-            <div class="rail-play-prompt-body">${findPredator(name).lootDrop ?? '—'}</div>
-            ${!canAct
-              ? html`<span class="ref-text">(waiting for ${label}'s device)</span>`
-              : html`
-                  ${loot?.stash &&
-                  html`<${StashControls}
-                    name=${name}
-                    resource=${loot.stash.resource === 'egg' ? 'eggs' : 'food'}
-                    remaining=${remaining}
-                    otherPlayers=${otherPlayers}
-                    playerNames=${playerNames}
-                    onCollect=${(amount, targetPlayerId) => { dispatch({ type: 'collectFromStash', playerId: player.id, predatorName: name, amount, targetPlayerId }); close(); }}
-                  />`}
-                  ${loot?.chargedRangedAttack &&
-                  html`<span class="card-controls">
-                    <span class="ref-text">${remaining} arrows left</span>
-                    <button
-                      type="button"
-                      disabled=${remaining < 1}
-                      onClick=${() => {
-                        setPendingPick({ type: 'cardTarget', actionType: 'useArrowPack', playerId: player.id, handIndexField: 'unused', step: 'target', extraParams: {} });
-                        close();
-                      }}
-                    >
-                      Fire Arrow (pick target on board)
-                    </button>
-                  </span>`}
-                  ${loot?.activatableAttackReduction &&
-                  html`<span class="card-controls">
-                    ${remaining > 0
-                      ? html`<button
-                          type="button"
-                          onClick=${() => {
-                            setPendingPick({ type: 'cardTarget', actionType: 'useGasMask', playerId: player.id, handIndexField: 'unused', step: 'target', extraParams: {} });
-                            close();
-                          }}
-                        >
-                          Use Gas Mask (pick Predator on board)
-                        </button>`
-                      : html`<span class="ref-text">(used)</span>`}
-                  </span>`}
-                  ${loot?.everyoneAtLocationRefreshExtraAction &&
-                  html`<button type="button" onClick=${() => { dispatch({ type: 'useChamberstick', playerId: player.id }); close(); }}>Refresh everyone's Token here</button>`}
-                  ${loot?.freeDrawBonusCardForSelfOrTeammate &&
-                  html`<${CaveHoardControls}
-                    otherPlayers=${otherPlayers}
-                    playerNames=${playerNames}
-                    onUse=${(targetPlayerId) => { dispatch({ type: 'useCaveHoard', playerId: player.id, targetPlayerId }); close(); }}
-                  />`}
-                  ${loot?.healEveryoneAtLocation &&
-                  html`<button type="button" onClick=${() => { dispatch({ type: 'useHealingPoultice', playerId: player.id }); close(); }}>
-                    Heal everyone here ${loot.healEveryoneAtLocation}
-                  </button>`}
-                  ${loot?.freeMoveForSelfOrNearby &&
-                  html`<${SecretTunnelsControls}
-                    otherPlayers=${otherPlayers}
-                    playerNames=${playerNames}
-                    onUse=${(destination, targetPlayerId) => { dispatch({ type: 'useSecretTunnels', playerId: player.id, destination, targetPlayerId }); close(); }}
-                  />`}
-                  ${loot?.dungeonKeys &&
-                  (remaining > 0
-                    ? html`<${DungeonKeysControls}
-                        myId=${player.id}
-                        nearbyOtherPlayers=${nearbyOtherPlayers}
-                        playerNames=${playerNames}
-                        onUse=${(targetPlayerId) => { dispatch({ type: 'useDungeonKeys', playerId: player.id, targetPlayerId }); close(); }}
-                      />`
-                    : html`<span class="ref-text">(used)</span>`)}
-                  ${loot?.grantsWeatherImmunityForTurn &&
-                  html`<${PortableHouseControls}
-                    myId=${player.id}
-                    nearbyOtherPlayers=${nearbyOtherPlayers}
-                    playerNames=${playerNames}
-                    onUse=${(targetPlayerId) => { dispatch({ type: 'usePortableHouse', playerId: player.id, targetPlayerId }); close(); }}
-                  />`}
-                `}
-            <div class="rail-play-prompt-buttons">
-              <button type="button" class="rail-play-prompt-cancel" onClick=${close}>Close</button>
-            </div>
-          </div>
-        `;
-      }
-    });
-
-    return html`
-      <div class=${`rail-sidebar ${!player.alive ? 'dead' : ''}`}>
-        <div class="rail-hero">
-          ${art
-            ? html`<img class="rail-hero-img" src=${art} alt=${chicken.name} onError=${(e) => { e.currentTarget.style.display = 'none'; }} />`
-            : html`<span class="rail-hero-kicker">CHICKEN ART PLACEHOLDER</span>`}
-          <div class="rail-hero-badges">
-            <span class="rail-badge rail-badge-strength">👊 ${player.attackStrength}</span>
-            <span class="rail-badge rail-badge-stage">STAGE ${player.stage}</span>
-          </div>
-          <div class="rail-hero-scrim">
-            <div class="rail-hero-name">${label}${!player.alive ? ' (dead)' : ''}</div>
-            <div class="rail-hero-breed">${chicken.name} — ${chicken.breed} · ${stageData?.label ?? ''}</div>
-            <${Hearts} health=${shown.health} maxHealth=${player.maxHealth} onArt=${true} spot=${`hearts:${player.id}`} />
-          </div>
-        </div>
-
-        <div class="rail-resources">
-          <div class="rail-resource-tile rail-resource-food" data-spot=${`food:${player.id}`}>
-            <${Store} kind="food" count=${shown.food} />
-            <span class="rail-resource-value">${shown.food}</span>
-            <span class="rail-resource-label">FOOD</span>
-          </div>
-          <div class="rail-resource-tile rail-resource-egg" data-spot=${`eggs:${player.id}`}>
-            <${Store} kind="eggs" count=${shown.eggs} />
-            <span class="rail-resource-value">${shown.eggs}</span>
-            <span class="rail-resource-label">EGGS</span>
-          </div>
-          <button
-            type="button"
-            class=${`rail-resource-tile rail-token-btn ${turnPlayer.extraActionTokenAvailable ? 'is-ready' : 'is-spent'}`}
-            disabled=${!canActAsTurnPlayer || !turnPlayer.extraActionTokenAvailable}
-            onClick=${onUseExtraAction}
-          >
-            <span class="rail-resource-value">${turnPlayer.extraActionTokenAvailable ? '🔥' : '💨'}</span>
-            <span class="rail-resource-label">${turnPlayer.extraActionTokenAvailable ? 'READY' : 'SPENT'}</span>
-          </button>
-        </div>
-
-        <div class="rail-scroll-body">
-          ${pendingBlock}
-          <${MealCounterStrip} mealCounter=${player.mealCounter} mealsToNext=${stageData?.mealsToNext} spot=${`meals:${player.id}`} />
-
-          ${actionsSlot}
-
-          <div class="rail-section-head" data-spot=${`hand:${player.id}`}>
-            <span class="rail-section-label">In Hand</span>
-            <span class="rail-section-rule"></span>
-            ${handTiles.length > 0 && html`<span class="rail-section-note">free to play</span>`}
-          </div>
-          ${handTiles.length > 0 && html`<div class="rail-tile-grid">${handTiles}</div>`}
-          ${armedPrompt.value}
-
-          <div class="rail-section-head">
-            <span class="rail-section-label">Abilities</span>
-            <span class="rail-section-rule"></span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:4px">
-            ${chicken.stages.map((s) => {
-              const open = openAbilityStage === s.stage;
-              return html`
-                <div key=${s.stage} class=${`rail-ability-row ${s.stage > player.stage ? 'future' : ''} ${open ? 'is-open' : ''}`}>
-                  <button type="button" class="rail-ability-head" onClick=${() => setOpenAbilityStage((cur) => (cur === s.stage ? null : s.stage))}>
-                    <span>Stage ${s.stage} — ${s.label}</span>
-                    <span class="rail-ability-caret">${open ? '−' : '+'}</span>
-                  </button>
-                  ${open &&
-                  html`<div class="rail-ability-body">
-                    ${s.abilities.map((a, i) => html`<div key=${i}>${a.name ? html`<strong>${a.name}</strong> — ` : ''}${a.text}</div>`)}
-                  </div>`}
-                </div>
-              `;
-            })}
-          </div>
-        </div>
-
-        <button type="button" class="end-turn rail-end-turn" disabled=${!canActAsTurnPlayer} onClick=${onEndTurn}>End Turn</button>
-      </div>
-    `;
+  function armKey(kind, i) {
+    return `${kind}-${i}`;
+  }
+  function toggleArm(key) {
+    setArmedCardId((cur) => (cur === key ? null : key));
   }
 
-  return html`
-    <div class=${`player-panel rail ${isCurrent ? 'current' : ''} ${!player.alive ? 'dead' : ''}`}>
-      <h3>${label} — ${chicken.name}${!player.alive ? ' (dead)' : ''}</h3>
-      ${pendingBlock}
-      <div class="breed">${chicken.breed} · Stage ${player.stage} · ${player.location}</div>
-      <${Hearts} health=${player.health} maxHealth=${player.maxHealth} />
-      ${vitals}
-      <details class="rail-more" open=${hasUrgentPending || overBonusCardHandLimit}>
-        <summary>Abilities · Cards · Loot</summary>
-        ${traitsTab}
-        ${cardsTab}
-      </details>
-    </div>
-  `;
-}
+  const handTiles = { bonus: [], grub: [], loot: [] };
+  const armedPrompt = { value: null };
 
-function AvatarStats({ player }) {
-  const shown = useShownPlayer(player);
-  return html`
-    <span class="avatar-chip-hp" data-spot=${`hearts:${player.id}`}>♥${shown.health}</span>
-    <span class="avatar-chip-stat">
-      <span data-spot=${`food:${player.id}`}>${shown.food}</span>·<span data-spot=${`eggs:${player.id}`}>${shown.eggs}</span>
-    </span>
-  `;
-}
+  player.bonusCardHand.forEach((id, i) => {
+    const key = armKey('bonus', i);
+    const card = loadBonusCards()[id];
+    const effect = card?.shorthand ? BONUS_CARD_EFFECTS[card.shorthand] : undefined;
+    handTiles.bonus.push(html`
+      <button key=${key} type="button" data-spot=${`card:${player.id}:${i}`} class=${`rail-hand-tile kind-bonus ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
+        <span class="rail-hand-kicker">BONUS</span>
+        <span class="rail-hand-name">${card?.shorthand ?? 'Bonus'}</span>
+      </button>
+    `);
+    if (armedCardId === key) {
+      const remainingCards = player.bonusCardHand
+        .filter((_, j) => j !== i)
+        .map((cid, j) => ({ index: j, label: loadBonusCards()[cid]?.shorthand ?? '?' }));
+      armedPrompt.value = !canAct
+        ? html`<div class="rail-play-prompt"><span class="ref-text">(waiting for ${label}'s device)</span></div>`
+        : html`<${RailPlayPrompt}
+            title=${card?.shorthand ?? 'Bonus Card'}
+            body=${card?.description}
+            effect=${effect}
+            selfId=${player.id}
+            otherPlayers=${otherPlayers}
+            playerNames=${playerNames}
+            remainingCards=${remainingCards}
+            onPlay=${(params) => {
+              dispatch({ type: 'playBonusCard', playerId: player.id, cardHandIndex: i, ...params });
+              setArmedCardId(null);
+            }}
+            onPickEnemy=${(params) => {
+              setPendingPick({
+                type: 'cardTarget',
+                actionType: 'playBonusCard',
+                playerId: player.id,
+                handIndexField: 'cardHandIndex',
+                handIndex: i,
+                step: 'target',
+                extraParams: params,
+              });
+              setArmedCardId(null);
+            }}
+            onCancel=${() => setArmedCardId(null)}
+          />`;
+      if (canAct && overBonusCardHandLimit) {
+        armedPrompt.value = html`${armedPrompt.value}<button type="button" onClick=${() => { dispatch({ type: 'discardBonusCard', playerId: player.id, cardHandIndex: i }); setArmedCardId(null); }}>Discard (over hand limit)</button>`;
+      }
+    }
+  });
 
-// Presence-driven opponent rail (mockup turn 4b) — a 56px strip of compact
-// circles instead of always-visible full cards; hovering/clicking one
-// expands it into the same content the old always-visible rail card showed
-// (reuses PlayerPanel's own 'rail' variant rather than forking the markup).
-export function AvatarStrip({ opponents, currentPlayerId, state, dispatch, pendingPick, setPendingPick, myPlayerId, playerNames }) {
-  const [expandedId, setExpandedId] = useState(null);
-  const expanded = opponents.find((p) => p.id === expandedId) ?? null;
+  player.grubHand.forEach((held, i) => {
+    const key = armKey('grub', i);
+    const card = loadGrubCards()[held.cardId];
+    const effect = card?.name ? GRUB_REWARDS[card.name] : undefined;
+    handTiles.grub.push(html`
+      <button
+        key=${key}
+        type="button"
+        class=${`rail-hand-tile kind-grub ${armedCardId === key ? 'is-armed' : ''}`}
+        disabled=${held.rewardUsed}
+        onClick=${() => toggleArm(key)}
+      >
+        <span class="rail-hand-kicker">GRUB</span>
+        <span class="rail-hand-name">${card?.name ?? 'Grub'}</span>
+      </button>
+    `);
+    if (armedCardId === key) {
+      armedPrompt.value = !canAct
+        ? html`<div class="rail-play-prompt"><span class="ref-text">(waiting for ${label}'s device)</span></div>`
+        : html`<${RailPlayPrompt}
+            title=${card?.name ?? 'Grub Card'}
+            body=${`(${held.currentHealth}/${card?.health}) — Reward: ${card?.reward ?? '—'}`}
+            effect=${effect}
+            selfId=${player.id}
+            otherPlayers=${otherPlayers}
+            playerNames=${playerNames}
+            remainingCards=${[]}
+            onPlay=${(params) => {
+              dispatch({ type: 'useGrubReward', playerId: player.id, grubHandIndex: i, ...params });
+              setArmedCardId(null);
+            }}
+            onPickEnemy=${(params) => {
+              setPendingPick({
+                type: 'cardTarget',
+                actionType: 'useGrubReward',
+                playerId: player.id,
+                handIndexField: 'grubHandIndex',
+                handIndex: i,
+                step: 'target',
+                extraParams: params,
+              });
+              setArmedCardId(null);
+            }}
+            onCancel=${() => setArmedCardId(null)}
+          />`;
+    }
+  });
+
+  // Loot drops have their own bespoke pickers (not cardInputShape-driven)
+  // — kept exactly as-is functionally, just wrapped in the same armed-tile
+  // + prompt shell as Bonus/Grub for a consistent tap-to-arm feel.
+  player.lootDrops.forEach((name, i) => {
+    const key = armKey('loot', i);
+    const loot = PREDATOR_LOOT[name];
+    const remaining = player.lootCharges?.[name] ?? 0;
+    handTiles.loot.push(html`
+      <button key=${key} type="button" class=${`rail-hand-tile kind-loot ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
+        <span class="rail-hand-kicker">LOOT</span>
+        <span class="rail-hand-name">${name}</span>
+      </button>
+    `);
+    if (armedCardId === key) {
+      const close = () => setArmedCardId(null);
+      armedPrompt.value = html`
+        <div class="rail-play-prompt">
+          <div class="rail-play-prompt-title">${name}</div>
+          <div class="rail-play-prompt-body">${findPredator(name).lootDrop ?? '—'}</div>
+          ${!canAct
+            ? html`<span class="ref-text">(waiting for ${label}'s device)</span>`
+            : html`
+                ${loot?.stash &&
+                html`<${StashControls}
+                  name=${name}
+                  resource=${loot.stash.resource === 'egg' ? 'eggs' : 'food'}
+                  remaining=${remaining}
+                  otherPlayers=${otherPlayers}
+                  playerNames=${playerNames}
+                  onCollect=${(amount, targetPlayerId) => { dispatch({ type: 'collectFromStash', playerId: player.id, predatorName: name, amount, targetPlayerId }); close(); }}
+                />`}
+                ${loot?.chargedRangedAttack &&
+                html`<span class="card-controls">
+                  <span class="ref-text">${remaining} arrows left</span>
+                  <button
+                    type="button"
+                    disabled=${remaining < 1}
+                    onClick=${() => {
+                      setPendingPick({ type: 'cardTarget', actionType: 'useArrowPack', playerId: player.id, handIndexField: 'unused', step: 'target', extraParams: {} });
+                      close();
+                    }}
+                  >
+                    Fire Arrow (pick target on board)
+                  </button>
+                </span>`}
+                ${loot?.activatableAttackReduction &&
+                html`<span class="card-controls">
+                  ${remaining > 0
+                    ? html`<button
+                        type="button"
+                        onClick=${() => {
+                          setPendingPick({ type: 'cardTarget', actionType: 'useGasMask', playerId: player.id, handIndexField: 'unused', step: 'target', extraParams: {} });
+                          close();
+                        }}
+                      >
+                        Use Gas Mask (pick Predator on board)
+                      </button>`
+                    : html`<span class="ref-text">(used)</span>`}
+                </span>`}
+                ${loot?.everyoneAtLocationRefreshExtraAction &&
+                html`<button type="button" onClick=${() => { dispatch({ type: 'useChamberstick', playerId: player.id }); close(); }}>Refresh everyone's Token here</button>`}
+                ${loot?.freeDrawBonusCardForSelfOrTeammate &&
+                html`<${CaveHoardControls}
+                  otherPlayers=${otherPlayers}
+                  playerNames=${playerNames}
+                  onUse=${(targetPlayerId) => { dispatch({ type: 'useCaveHoard', playerId: player.id, targetPlayerId }); close(); }}
+                />`}
+                ${loot?.healEveryoneAtLocation &&
+                html`<button type="button" onClick=${() => { dispatch({ type: 'useHealingPoultice', playerId: player.id }); close(); }}>
+                  Heal everyone here ${loot.healEveryoneAtLocation}
+                </button>`}
+                ${loot?.freeMoveForSelfOrNearby &&
+                html`<${SecretTunnelsControls}
+                  myId=${player.id}
+                  otherPlayers=${otherPlayers}
+                  playerNames=${playerNames}
+                  onPick=${(moverId) => {
+                    setPendingPick({
+                      type: 'place',
+                      title: moverId === player.id ? 'Where to?' : `Where does ${playerNames?.[moverId] ?? moverId} go?`,
+                      sub: 'Secret Tunnels lead anywhere. Click a place.',
+                      moverId,
+                      action: { type: 'useSecretTunnels', playerId: player.id, targetPlayerId: moverId === player.id ? undefined : moverId },
+                    });
+                    close();
+                  }}
+                />`}
+                ${loot?.dungeonKeys &&
+                (remaining > 0
+                  ? html`<${DungeonKeysControls}
+                      myId=${player.id}
+                      nearbyOtherPlayers=${nearbyOtherPlayers}
+                      playerNames=${playerNames}
+                      onUse=${(targetPlayerId) => { dispatch({ type: 'useDungeonKeys', playerId: player.id, targetPlayerId }); close(); }}
+                    />`
+                  : html`<span class="ref-text">(used)</span>`)}
+                ${loot?.grantsWeatherImmunityForTurn &&
+                html`<${PortableHouseControls}
+                  myId=${player.id}
+                  nearbyOtherPlayers=${nearbyOtherPlayers}
+                  playerNames=${playerNames}
+                  onUse=${(targetPlayerId) => { dispatch({ type: 'usePortableHouse', playerId: player.id, targetPlayerId }); close(); }}
+                />`}
+              `}
+          <div class="rail-play-prompt-buttons">
+            <button type="button" class="rail-play-prompt-cancel" onClick=${close}>Close</button>
+          </div>
+        </div>
+      `;
+    }
+  });
+
+  const counts = { bonus: player.bonusCardHand.length, grub: player.grubHand.length, loot: player.lootDrops.length };
+  const tiles = short ? (handTiles[openPile] ?? []) : [...handTiles.bonus, ...handTiles.grub, ...handTiles.loot];
 
   return html`
-    <div class="avatar-strip">
-      <span class="avatar-strip-title">FLOCK</span>
-      ${opponents.map((p) => {
-        const label = playerNames?.[p.id] ?? p.id;
-        return html`
-          <button
-            key=${p.id}
-            type="button"
-            class=${`avatar-chip ${p.id === currentPlayerId ? 'current' : ''} ${p.id === expandedId ? 'active' : ''} ${!p.alive ? 'dead' : ''}`}
-            style=${{ '--chip-color': playerColor(state, p.id) }}
-            onMouseEnter=${() => setExpandedId(p.id)}
-            onFocus=${() => setExpandedId(p.id)}
-            onClick=${() => setExpandedId((cur) => (cur === p.id ? null : p.id))}
-          >
-            <span class="avatar-chip-circle">${label.slice(0, 2)}</span>
-            <${AvatarStats} player=${p} />
-          </button>
-        `;
-      })}
-    </div>
-    ${expanded &&
-    html`
-      <div class="opponent-expand-card" onMouseLeave=${() => setExpandedId(null)}>
-        <${PlayerPanel}
-          variant="rail"
-          player=${expanded}
-          isCurrent=${expanded.id === currentPlayerId}
-          state=${state}
-          dispatch=${dispatch}
-          pendingPick=${pendingPick}
-          setPendingPick=${setPendingPick}
-          myPlayerId=${myPlayerId}
-          displayName=${playerNames?.[expanded.id] ?? expanded.id}
-          playerNames=${playerNames}
-        />
+    <div class=${`rail-sidebar ${!player.alive ? 'dead' : ''}`}>
+      <${Portrait} player=${player} label=${label}>
+        <${Hearts} health=${shown.health} maxHealth=${player.maxHealth} onArt=${true} spot=${`hearts:${player.id}`} />
+      <//>
+      <div class="rail-hero-badges">
+        <span class="rail-badge rail-badge-strength">👊 ${player.attackStrength}</span>
+        <span class="rail-badge rail-badge-stage">STAGE ${player.stage}</span>
       </div>
-    `}
+
+      <div class="rail-resources">
+        <div class="rail-resource-tile rail-resource-food" data-spot=${`food:${player.id}`}>
+          <${Store} kind="food" count=${shown.food} />
+          <span class="rail-resource-value">${shown.food}</span>
+          <span class="rail-resource-label">FOOD</span>
+        </div>
+        <div class="rail-resource-tile rail-resource-egg" data-spot=${`eggs:${player.id}`}>
+          <${Store} kind="eggs" count=${shown.eggs} />
+          <span class="rail-resource-value">${shown.eggs}</span>
+          <span class="rail-resource-label">EGGS</span>
+        </div>
+        <button
+          type="button"
+          class=${`rail-resource-tile rail-token-btn ${currentPlayer.extraActionTokenAvailable ? 'is-ready' : 'is-spent'}`}
+          title="Extra action, once per season"
+          disabled=${!canActAsTurnPlayer || !currentPlayer.extraActionTokenAvailable}
+          onClick=${onUseExtraAction}
+        >
+          <span class="rail-resource-value">${currentPlayer.extraActionTokenAvailable ? '🔥' : '💨'}</span>
+          <span class="rail-resource-label">${currentPlayer.extraActionTokenAvailable ? 'EXTRA' : 'SPENT'}</span>
+        </button>
+      </div>
+
+      <div class="rail-scroll-body">
+        ${pendingBlock}
+        <${MealCounterStrip} mealCounter=${player.mealCounter} mealsToNext=${mealsToNext} spot=${`meals:${player.id}`} />
+
+        ${actionsSlot}
+
+        <div class="rail-hand" data-spot=${`hand:${player.id}`}>
+          ${short
+            ? html`<div class="rail-piles">
+                ${HAND_KINDS.map(
+                  ([kind, word]) => html`
+                    <button
+                      key=${kind}
+                      type="button"
+                      class=${`rail-pile kind-${kind} ${openPile === kind ? 'is-open' : ''}`}
+                      aria-expanded=${openPile === kind}
+                      disabled=${counts[kind] === 0}
+                      onClick=${() => {
+                        setArmedCardId(null);
+                        setOpenPile(openPile === kind ? null : kind);
+                      }}
+                    >
+                      ${counts[kind]} ${word}
+                    </button>
+                  `,
+                )}
+              </div>`
+            : html`<div class="rail-section-head">
+                <span class="rail-section-label">In Hand</span>
+                <span class="rail-section-rule"></span>
+                <span class="rail-section-note">${tiles.length > 0 ? 'free to play' : 'no cards yet'}</span>
+              </div>`}
+          ${canAct && overBonusCardHandLimit && !armedCardId && html`<div class="rail-section-note">Too many Bonus cards. Click one to discard it.</div>`}
+          ${tiles.length > 0 && html`<div class="rail-tile-grid is-hand">${tiles}</div>`}
+          <div ref=${promptRef}>${armedPrompt.value}</div>
+        </div>
+      </div>
+
+      <div class="rail-abilities">
+        ${!short &&
+        html`<div class="rail-section-head">
+          <span class="rail-section-label">Abilities</span>
+          <span class="rail-section-rule"></span>
+        </div>`}
+        <${AbilityCards} player=${player} hereLabel="you are here" />
+      </div>
+
+      <button
+        type="button"
+        class="end-turn rail-end-turn"
+        disabled=${!canActAsTurnPlayer}
+        onClick=${() => (player.pendingForcedRelocation ? onRefuse('First pick where you land, on the board.') : onEndTurn())}
+      >
+        End Turn
+      </button>
+    </div>
   `;
 }

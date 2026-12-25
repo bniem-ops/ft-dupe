@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isMyTurn, turnLabel } from '../src/turnCue.js';
+import { isMyTurn } from '../src/turnCue.js';
 import { newReactions } from '../src/reactions.js';
 import { WEATHER_WITH_LOOKS } from '../src/moments.js';
 import { soundscape, CALLS, WEATHER_WITH_AMBIENCE } from '../src/ambience.js';
@@ -22,13 +22,6 @@ test('only the player who can act is told it is their turn', () => {
 
 test('a solo game never announces turns', () => {
   assert.equal(isMyTurn(game({ turnOrder: ['p1'], players: [{ id: 'p1', alive: true }] }), 'p1'), false);
-});
-
-test('the turn label names the player', () => {
-  const names = { p1: 'Ann', p2: 'Chris' };
-  assert.equal(turnLabel(game(), 'p2', names), 'Your turn');
-  assert.equal(turnLabel(game(), 'p1', names), 'Chris’ turn');
-  assert.equal(turnLabel(game({ currentPlayerIndex: 1 }), 'p2', names), 'Ann’s turn');
 });
 
 test('a reaction counts as new once, and again when the same one is resent', () => {

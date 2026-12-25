@@ -2,28 +2,6 @@
    (components/turnCue.js) and quick reactions (components/reactions.js).
    Colors and fonts come from the --gs-* tokens in styles.css. */
 
-/* --- Whose turn it is --- */
-
-.turn-label {
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-left: 4px;
-  padding: 5px 11px;
-  border-radius: 3px;
-  background: rgba(240, 227, 196, 0.09);
-  color: var(--gs-parchment);
-  font: 600 12px var(--font-ui);
-  white-space: nowrap;
-}
-
-.turn-label.is-mine {
-  background: var(--gs-ochre);
-  color: #2b241c;
-  font: 400 12px var(--font-display);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
-}
-
 .turn-edge {
   position: fixed;
   inset: 0;
@@ -256,27 +234,6 @@
   background: none;
   border: none;
   box-shadow: none;
-}
-
-/* A small laptop: the top bar needs to give up some room for all this. */
-@media (min-width: 901px) and (max-width: 1240px) {
-  .gs-topbar {
-    gap: 10px;
-    padding: 0 12px;
-  }
-  .gs-season-label,
-  .gs-topbar .gs-divider,
-  .gs-topbar .react-toggle-word {
-    display: none;
-  }
-  .gs-title {
-    font-size: 15px;
-  }
-}
-@media (min-width: 901px) and (max-width: 960px) {
-  .gs-title {
-    display: none;
-  }
 }
 
 @media (max-width: 900px) {

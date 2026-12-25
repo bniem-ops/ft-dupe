@@ -1,0 +1,831 @@
+/* The computer layout's own pieces: the top bar with everyone in it
+   (topBar.js), the left column's hand and abilities (playerPanel.js), and
+   the weather, log and "click a place" banner on the board (boardStrip.js,
+   board.js). At the end, the note that says why something can't be done
+   (nudge.js), which phones share. Colors and fonts come from the --gs-*
+   tokens in styles.css. */
+
+/* --- Top bar --- */
+
+.gs-when {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gs-when-words {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #d3c5a8;
+  white-space: nowrap;
+}
+
+.gs-when-words b {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: var(--gs-field);
+  color: #f4ecd6;
+  font: 400 11px var(--font-display);
+  text-transform: uppercase;
+}
+
+.gs-when-words b.is-summer {
+  background: var(--gs-ochre);
+  color: #2b241c;
+}
+
+.gs-when-words b.is-fall {
+  background: var(--gs-dusk);
+}
+
+.gs-days {
+  display: flex;
+  gap: 3px;
+}
+
+.gs-days span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1px solid rgba(240, 227, 196, 0.2);
+  border-radius: 3px;
+  background: rgba(255, 248, 232, 0.08);
+  color: #d3c5a8;
+  font: 10.5px var(--font-display);
+}
+
+.gs-days .is-today {
+  border-color: #f0e3c4;
+  background: var(--gs-ochre);
+  color: #2b241c;
+}
+
+.gs-seats {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.seat-place {
+  position: relative;
+  flex: 0 1 154px;
+  min-width: 0;
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  background: linear-gradient(180deg, #38271b, #2f2117);
+  border: 1px solid rgba(240, 227, 196, 0.2);
+  color: #efe2c6;
+  text-align: left;
+}
+
+.seat:hover:not(:disabled),
+.seat.is-open {
+  background: linear-gradient(180deg, #4a3524, #3a291c);
+  border-color: rgba(240, 227, 196, 0.5);
+}
+
+.seat:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.seat.is-turn {
+  border: 2px solid var(--gs-ochre);
+  padding: 0 7px;
+}
+
+.seat.is-out {
+  opacity: 0.55;
+}
+
+.seat-face {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid rgba(240, 227, 196, 0.6);
+  border-radius: 50%;
+  color: #f4ecd6;
+  font: 700 11px var(--font-ui);
+}
+
+.seat-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.seat-name i {
+  font: italic 600 13px var(--font-flavor);
+  color: #e9bd74;
+}
+
+.seat-counts {
+  display: flex;
+  gap: 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.seat-counts span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.gs-seats.is-many .seat-counts {
+  gap: 4px;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+
+.gs-seats.is-many .seat,
+.gs-seats.is-many .seat.is-turn {
+  padding: 0 5px;
+}
+
+.gs-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.gs-buttons .table-view-toggle {
+  height: 30px;
+  font-size: 12.5px;
+}
+
+.gs-buttons .table-view-toggle:hover:not(:disabled) {
+  background: rgba(240, 227, 196, 0.2);
+}
+
+/* Five or six at the table, or a narrower window: words go before numbers. */
+.gs-seats.is-many .seat-face,
+.gs-seats.is-many .seat-name i {
+  display: none;
+}
+
+.gs-seats.is-many .seat-place {
+  flex-basis: 124px;
+}
+
+@media (max-width: 1380px) {
+  .gs-title,
+  .gs-buttons .table-view-toggle span {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .gs-topbar {
+    gap: 10px;
+    padding: 0 10px;
+  }
+  .gs-topbar .react-toggle-word,
+  .seat-face,
+  .seat-name i {
+    display: none;
+  }
+  .seat-place {
+    flex-basis: 124px;
+  }
+}
+
+@media (max-width: 1060px) {
+  .gs-seats.is-many .seat-counts {
+    gap: 2px;
+    font-size: 10.5px;
+  }
+  .gs-seats.is-many .seat,
+  .gs-seats.is-many .seat.is-turn {
+    padding: 0 3px;
+  }
+  .gs-seats {
+    gap: 5px;
+  }
+  .seat,
+  .seat.is-turn {
+    padding: 0 5px;
+  }
+  .seat-counts {
+    gap: 4px;
+    font-size: 11.5px;
+  }
+}
+
+/* --- A teammate's chicken, opened from the top bar --- */
+
+.teammate {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 33;
+  width: 356px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  border: 1px solid var(--gs-ochre);
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--gs-wood-600), var(--gs-wood-500));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* Near the right edge there's only room the other way. */
+.seat-place:nth-last-child(-n + 2):not(:first-child) .teammate {
+  right: 0;
+  left: auto;
+}
+
+.teammate .rail-hero {
+  height: 108px;
+}
+
+.teammate-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.teammate-facts {
+  font-size: 13.5px;
+}
+
+.teammate .ref-text {
+  font-size: 13.5px;
+}
+
+.teammate-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.teammate-cards span {
+  padding: 5px 8px;
+  border: 1px solid rgba(240, 227, 196, 0.5);
+  border-radius: 3px;
+  color: #f4ecd6;
+  font: 10.5px/1.15 var(--font-display);
+  text-transform: uppercase;
+}
+
+.teammate-cards .kind-bonus,
+.rail-pile.kind-bonus {
+  background: #2b3350;
+}
+
+.teammate-cards .kind-grub,
+.rail-pile.kind-grub {
+  background: #20404a;
+}
+
+.teammate-cards .kind-loot,
+.rail-pile.kind-loot {
+  background: var(--gs-loot);
+}
+
+.panel-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(240, 227, 196, 0.35);
+  background: rgba(20, 13, 6, 0.7);
+  color: #efe2c6;
+  font-size: 13px;
+}
+
+.panel-close:hover:not(:disabled) {
+  background: rgba(74, 53, 39, 0.95);
+}
+
+.teammate .panel-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+/* --- Left column --- */
+
+.rail-sidebar {
+  position: relative;
+}
+
+.rail-hero .hearts {
+  margin: 0;
+}
+
+/* The picture, with the number over its word beside it. */
+.rail-resource-tile:not(.rail-token-btn) {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.rail-resource-tile .rail-store {
+  grid-row: 1 / 3;
+}
+
+.rail-resource-tile .rail-resource-value {
+  line-height: 1.1;
+}
+
+.rail-resource-tile .rail-resource-label {
+  line-height: 1;
+}
+
+.rail-sidebar .rail-end-turn {
+  flex: none;
+  align-self: stretch;
+  width: auto;
+  min-height: 38px;
+  margin: 0 10px 10px;
+  font-size: 13.5px;
+}
+
+.rail-sidebar .turn-status .ref-text {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.rail-hand {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rail-tile-grid.is-hand {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+/* What the card prompts still ask with a native box. */
+.rail-play-prompt .card-controls,
+.dock-pending .card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rail-play-prompt > button,
+.rail-play-prompt .card-controls button,
+.dock-pending button {
+  padding: 7px 12px;
+  border: none;
+  background: var(--gs-ochre);
+  color: #2b241c;
+  font: 700 13px var(--font-ui);
+}
+
+.rail-play-prompt > button:hover:not(:disabled),
+.rail-play-prompt .card-controls button:hover:not(:disabled),
+.dock-pending button:hover:not(:disabled) {
+  background: #d99a52;
+}
+
+.dock-pending {
+  font-size: 13.5px;
+}
+
+.rail-piles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rail-pile {
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(240, 227, 196, 0.75);
+  color: #f4ecd6;
+  font: 11px var(--font-display);
+  text-transform: uppercase;
+}
+
+.rail-pile.kind-bonus:hover:not(:disabled) {
+  background: #3a4468;
+}
+
+.rail-pile.kind-grub:hover:not(:disabled) {
+  background: #2f5a63;
+}
+
+.rail-pile.kind-loot:hover:not(:disabled) {
+  background: #5d4630;
+}
+
+.rail-pile.is-open {
+  box-shadow: 0 0 0 2px var(--gs-ochre);
+}
+
+.rail-pile:disabled {
+  opacity: 0.45;
+}
+
+/* Always in view. Only an unusually wordy bird in a small window scrolls. */
+.rail-abilities {
+  flex: 0 1 auto;
+  min-height: 90px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 8px;
+}
+
+.ability-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ability-card {
+  padding-bottom: 5px;
+  border: 1px solid var(--gs-notebook-border);
+  border-radius: 3px;
+  background: #f3efe4;
+  color: #4a3527;
+}
+
+.ability-card.is-later {
+  background: #d5cebf;
+}
+
+.ability-card.is-now {
+  border: 2px solid var(--gs-ochre);
+}
+
+.ability-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 9px;
+  font: 11.5px var(--font-display);
+  text-transform: uppercase;
+}
+
+.ability-card.is-now .ability-card-head {
+  margin-bottom: 3px;
+  background: #ecd7b2;
+}
+
+.ability-card-head i {
+  font: italic 600 13px var(--font-flavor);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.ability-card p {
+  margin: 0;
+  padding: 0 9px;
+  font: 15px/1.2 var(--font-flavor);
+}
+
+.ability-card p b {
+  font-weight: 600;
+}
+
+/* The numbers match useShortWindow in src/phone.js. */
+@media (max-height: 819px) {
+  .rail-sidebar .rail-hero {
+    height: 78px;
+  }
+  .rail-sidebar .rail-hero-scrim {
+    gap: 1px;
+    padding-block: 7px;
+  }
+  .rail-hero-badges {
+    top: 47px;
+  }
+  .rail-resources {
+    height: 42px;
+  }
+  .rail-scroll-body {
+    gap: 6px;
+    padding-top: 6px;
+  }
+  .rail-sidebar .rail-action-btn {
+    min-height: 30px;
+  }
+  .rail-abilities {
+    padding-bottom: 6px;
+  }
+  .rail-sidebar .ability-card p {
+    font-size: 14px;
+  }
+  .rail-sidebar .ability-card-head {
+    font-size: 11px;
+  }
+  .rail-sidebar .rail-end-turn {
+    min-height: 34px;
+    margin-bottom: 8px;
+    padding: 4px;
+  }
+}
+
+/* A small laptop with the browser's own bars showing. All eight actions and
+   the hand stay in view; if anything has to scroll it's the abilities. */
+@media (max-height: 709px) {
+  .rail-sidebar .rail-hero {
+    height: 58px;
+  }
+  .rail-hero-breed {
+    display: none;
+  }
+  .rail-hero-badges {
+    top: 28px;
+  }
+  .rail-resources {
+    height: 36px;
+  }
+  .rail-scroll-body {
+    min-height: 242px;
+  }
+  .rail-sidebar .meal-counter-strip {
+    padding-block: 0;
+  }
+  .rail-sidebar .rail-action-btn {
+    min-height: 27px;
+    padding-block: 1px;
+  }
+  .rail-abilities {
+    min-height: 60px;
+  }
+  .rail-sidebar .ability-card {
+    padding-bottom: 2px;
+  }
+  .rail-sidebar .ability-card p {
+    font-size: 13.5px;
+    line-height: 1.12;
+  }
+  .rail-sidebar .rail-end-turn {
+    min-height: 30px;
+  }
+}
+
+/* --- On the board --- */
+
+.pick-banner {
+  position: absolute;
+  top: 1.4%;
+  left: 39%;
+  z-index: 25;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 37%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 14px 11px;
+  border: 1px solid #f0e3c4;
+  border-radius: 3px;
+  background: var(--gs-ochre);
+  color: #2b241c;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(20, 13, 6, 0.5);
+}
+
+.pick-banner strong {
+  font: 400 14px/1.25 var(--font-display);
+}
+
+.pick-banner span {
+  font: 600 13.5px/1.25 var(--font-ui);
+}
+
+.pick-banner button {
+  margin-top: 3px;
+  padding: 4px 14px;
+  border: 1px solid rgba(43, 36, 28, 0.55);
+  background: transparent;
+  color: #2b241c;
+  font: 700 13px var(--font-ui);
+}
+
+.pick-banner button:hover:not(:disabled) {
+  background: rgba(43, 36, 28, 0.14);
+}
+
+.board-strip {
+  position: absolute;
+  right: 20.5%;
+  bottom: 1.4%;
+  left: 20.5%;
+  z-index: 6;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.strip-weather {
+  flex: 0 1 auto;
+  max-width: 50%;
+  box-sizing: border-box;
+  padding: 4px 12px 6px;
+  border: 1px solid var(--gs-notebook-border);
+  border-top: 6px solid var(--gs-field);
+  border-radius: 3px;
+  background: #f4ecd6;
+  color: #3c2b1c;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+}
+
+.strip-weather b {
+  display: block;
+  font: 400 13px/1.25 var(--font-display);
+  text-transform: uppercase;
+}
+
+.strip-weather span {
+  display: block;
+  font: 13px/1.25 var(--font-ui);
+}
+
+.strip-log {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 13px;
+  border: 1px solid rgba(240, 227, 196, 0.3);
+  background: rgba(43, 36, 28, 0.94);
+  color: #f0e3c4;
+  text-align: left;
+}
+
+.strip-log:hover:not(:disabled) {
+  background: rgba(62, 47, 34, 0.96);
+}
+
+.strip-log-label,
+.log-panel h2 {
+  margin: 0;
+  color: #cfc0a2;
+  font: 400 11px var(--font-ui);
+  letter-spacing: 0.14em;
+}
+
+.strip-log-line {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font: 13.5px/1.3 var(--font-ui);
+}
+
+.strip-log i {
+  font: italic 600 14.5px var(--font-flavor);
+  color: #e9bd74;
+  white-space: nowrap;
+}
+
+.log-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  max-height: 56cqh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--gs-ochre);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #38271b, #2f2117);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+}
+
+.log-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.log-panel-lines {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-panel-lines p {
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid rgba(240, 227, 196, 0.2);
+  border-radius: 3px;
+  background: rgba(43, 36, 28, 0.92);
+  color: #f0e3c4;
+  font-size: 13.5px;
+}
+
+/* --- Why that didn't work (nudge.js) --- */
+
+.nudge {
+  position: fixed;
+  z-index: 64; /* over everything that can be pressed */
+  width: max-content;
+  max-width: min(290px, calc(100vw - 20px));
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--gs-ochre);
+  border-radius: 3px;
+  background: #f4ecd6;
+  color: #3c2b1c;
+  font: 600 14.5px/1.35 var(--font-ui);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: nudge-in 260ms ease-out;
+}
+
+.nudge:not(.is-message)::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--point);
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: solid var(--gs-ochre);
+  border-width: 0 1px 1px 0;
+  background: #f4ecd6;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.nudge.is-below::after {
+  top: 0;
+  transform: translate(-50%, -50%) rotate(225deg);
+}
+
+.nudge.is-message {
+  bottom: 90px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(520px, calc(100vw - 20px));
+  transform: translateX(-50%);
+  pointer-events: auto;
+  animation: none;
+}
+
+.nudge button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 18px;
+  border: none;
+  background: var(--gs-ochre);
+  color: #2b241c;
+  font: 700 14px var(--font-ui);
+}
+
+@keyframes nudge-in {
+  0% { opacity: 0; transform: translateX(0); }
+  35% { opacity: 1; transform: translateX(-5px); }
+  70% { transform: translateX(4px); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge {
+    animation: none;
+  }
+}

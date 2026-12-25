@@ -12,24 +12,25 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   findChicken,
   activeWeatherName,
-  activeWeatherEffect,
   getOwnAndBorrowedAbilities,
   seasonCardList,
 } from '../engine.js';
 import { useShownPlayer } from '../shownCounts.js';
+import { cannotBecause, grubTruce, mostToEat, mostToHeal, reachesAllGrubs, sideOf, worksHere } from '../rules.js';
+import { faceUpGrub } from '../targets.js';
 import { chickenImagePath, stageWord } from '../chickenArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { grubImagePath } from '../grubArt.js';
 import { WalkingGround, playerColor, BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardImageForDifficulty } from './board.js';
-import { healCap, eatCap, hasSpecialAbilities } from './actionBar.js';
+import { hasSpecialAbilities } from './actionBar.js';
 import { ProductionReveal } from './productionReveal.js';
 import { EffectsControls } from './effectsControls.js';
 import { ReactionRow, ReactButton } from './reactions.js';
 import { MobileMove, ALL_LOCATIONS } from './mobileMove.js';
 import { MobileCards, overHandLimit } from './mobileCards.js';
-import { MobileTargetPicker, grubTruce } from './mobileTarget.js';
+import { MobileTargetPicker } from './mobileTarget.js';
 import { EggSwap } from './mobileEggs.js';
-import { Icon, Art, Health, Screen, faceUpGrub } from './mobileParts.js';
+import { Icon, Art, Health, Screen } from './mobileParts.js';
 
 const nameIn = (playerNames) => (p) => playerNames?.[p.id] ?? p.id;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -188,38 +189,11 @@ const TILES = {
   move: { label: 'Move', sub: 'anywhere' },
 };
 
-// Which actions this place allows. Mirrors the engine's own checks
-// (actions.ts), which have the last word.
+// Which actions this place allows.
 function actionsHere(state, player) {
-  const inside = player.location === 'Coop';
-  const asInside = inside || player.pendingMayActAsInsideThisTurn || getOwnAndBorrowedAbilities(player).some((a) => a.mayPerformInsideActionsOutside);
-  const mayEat = !inside || activeWeatherEffect(state, player.id)?.allowsEatInside;
-  return [
-    ...(inside ? [] : ['forage']),
-    ...(mayEat ? ['eat'] : []),
-    ...(asInside ? ['layEgg', 'heal'] : []),
-    ...(asInside && state.players.some((p) => !p.alive) ? ['brood'] : []),
-    'drawCard',
-    'move',
-  ];
-}
-
-// Why an action can't be used right now, in the tile's own small print.
-function whyNot(key, player) {
-  const stuck = player.statusEffectsUntilNextEggExchange;
-  if (key === 'layEgg' && player.stage === 1) return 'not for chicks';
-  if (key === 'eat') {
-    if (eatCap(player.stage) < 1) return 'fully grown';
-    if (stuck.includes('cannotEat')) return 'not allowed yet';
-    if (player.food < 1) return 'needs food';
-  }
-  if (key === 'heal') {
-    if (player.health >= player.maxHealth) return 'full health';
-    if (stuck.includes('cannotHeal')) return 'not allowed yet';
-    if (player.food < 1) return 'needs food';
-  }
-  if (key === 'move' && stuck.includes('cannotLeaveLocation')) return 'stuck here';
-  return null;
+  return ['forage', 'eat', 'layEgg', 'heal', 'brood', 'drawCard', 'move'].filter(
+    (key) => worksHere(state, player, key) && (key !== 'brood' || state.players.some((p) => !p.alive)),
+  );
 }
 
 function Actions({ state, dispatch, player, playerNames, setPendingPick, onMove }) {
@@ -242,8 +216,8 @@ function Actions({ state, dispatch, player, playerNames, setPendingPick, onMove 
   const tap = {
     forage: () => run({ type: 'forage' }),
     layEgg: () => run({ type: 'layEgg' }),
-    eat: () => amounts('eat', Math.min(eatCap(player.stage), player.food)),
-    heal: () => amounts('heal', Math.min(healCap(player.stage), player.food, player.maxHealth - player.health)),
+    eat: () => amounts('eat', mostToEat(player)),
+    heal: () => amounts('heal', mostToHeal(player)),
     // Foresight reveals two cards and lets you pick (foresightPicker.js).
     drawCard: () =>
       getOwnAndBorrowedAbilities(player).some((a) => a.drawTwoKeepOne) ? setPendingPick({ type: 'drawTwoKeepOne', playerId: player.id }) : run({ type: 'drawCard' }),
@@ -270,7 +244,7 @@ function Actions({ state, dispatch, player, playerNames, setPendingPick, onMove 
   return html`
     <div class=${`mp-tiles ${keys.length > 4 ? 'is-many' : ''}`}>
       ${keys.map((key) => {
-        const reason = whyNot(key, player);
+        const reason = cannotBecause(state, player, key)?.short;
         return html`
           <button key=${key} type="button" class=${`mp-tile is-${key}`} disabled=${spent || !!reason} onClick=${tap[key]} data-spot=${key === 'drawCard' ? 'bonusDeck' : undefined}>
             <${Icon} name=${key} size=${26} />
@@ -510,11 +484,9 @@ export function MobilePlay({
     turnRef.current = turn;
   }, [turn]);
 
-  const mySide = myPlayer.location === 'Coop' ? 'inside' : 'outside';
-  const reachesAllGrubs = getOwnAndBorrowedAbilities(myPlayer).some((a) => a.mayAttackGrubsFromAnyLocation);
   const attackable = {
     predator: (p) => hasActions && p.revealed && !p.defeated && p.location === myPlayer.location && !p.cannotBeAttackedToday,
-    grub: (side) => hasActions && (side === mySide || reachesAllGrubs),
+    grub: (side) => hasActions && (side === sideOf(myPlayer) || reachesAllGrubs(myPlayer)),
   };
   function tapTarget(targetType, targetId) {
     const reachable = targetType === 'grub' ? attackable.grub(targetId) : attackable.predator(state.predators.find((p) => p.name === targetId));
@@ -529,6 +501,22 @@ export function MobilePlay({
 
   if (pendingPick?.type === 'cardTarget') {
     return html`<div class="mp"><${MobileTargetPicker} state=${state} dispatch=${dispatch} pick=${pendingPick} onClose=${toTable} /></div>`;
+  }
+  if (pendingPick?.type === 'place') {
+    return html`<div class="mp">
+      <${MobileMove}
+        state=${state}
+        player=${state.players.find((p) => p.id === pendingPick.moverId)}
+        playerNames=${playerNames}
+        title=${pendingPick.title}
+        sub="Tap a place."
+        onPick=${(destination) => {
+          act({ ...pendingPick.action, destination });
+          setPendingPick(null);
+        }}
+        onBack=${() => setPendingPick(null)}
+      />
+    </div>`;
   }
   if (myPlayer.pendingRevivalChoices) return html`<div class="mp"><${Revival} player=${myPlayer} dispatch=${dispatch} /></div>`;
   if (myPlayer.alive && myPlayer.pendingForcedRelocation) {

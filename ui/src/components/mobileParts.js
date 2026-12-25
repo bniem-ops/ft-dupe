@@ -1,7 +1,6 @@
 // Pieces shared by the phone screens (mobile*.js). Styles are in
 // ui/mobile.css.
 import { html } from 'htm/preact';
-import { loadGrubCards } from '../engine.js';
 import { monogram } from '../cardVisuals.js';
 
 export const HEART = 'M12 20.5C5 15.5 2.5 12 2.5 8.4 2.5 5.6 4.6 3.8 7 3.8c2 0 3.8 1.2 5 3.2 1.2-2 3-3.2 5-3.2 2.4 0 4.5 1.8 4.5 4.6 0 3.6-2.5 7.1-9.5 12.1Z';
@@ -84,5 +83,3 @@ export function Chips({ label, options, value, onPick }) {
 }
 
 export const upTo = (max, min = 1) => Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => ({ id: min + i, label: String(min + i) }));
-
-export const faceUpGrub = (deckSide) => (deckSide.faceUp ? loadGrubCards()[deckSide.faceUp.cardId] : null);
