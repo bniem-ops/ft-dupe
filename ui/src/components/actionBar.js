@@ -95,6 +95,46 @@ export function TargetChipRow({ candidates, selected, onSelect, emptyLabel }) {
   `;
 }
 
+// Sunny/Nighttime: "once during this phase," on whichever of the player's
+// turns they choose. The engine remains the source of truth
+// (useWeatherActionAdjustment throws if any of this is stale/wrong).
+function canAdjustForWeather(state, player) {
+  const weather = activeWeatherEffect(state);
+  return (
+    weather?.turnStartOncePerPhase &&
+    !player.weatherAdjustmentUsedThisPhase &&
+    !isImmuneToWeather(player.chickenName, player.stage, activeWeatherName(state) ?? '', weather.positive ?? false) &&
+    !player.pendingWeatherImmuneUntilNextTurn &&
+    !player.permanentWeatherImmuneUntilNextCard
+  );
+}
+
+const mayTagAlong = (player) => player.permanentTagAlongUnlocked || (player.chickenName === 'Wingston Coophill' && player.stage >= 2);
+
+// Tomb Raider only reaches the discard pile on your own side (same
+// inside/outside rule as a normal Attack; see actions.ts's own check).
+const discardSideOf = (player) => (player.location === 'Coop' ? 'inside' : 'outside');
+
+// Per-chicken/situational triggered abilities: not one of the 8 core
+// actions, not a held card. The handoff doc doesn't cover these (they
+// didn't exist in the prototype); grouped under their own section, styled
+// like the action tiles per the call made with the user rather than guessing
+// at an unspecified design. The phone uses this to know when to offer them.
+export function hasSpecialAbilities(state, player) {
+  const abilities = getOwnAndBorrowedAbilities(player);
+  return (
+    canAdjustForWeather(state, player) ||
+    (player.chickenName === 'Princess Layer' && !player.extraActionTokenAvailable && player.eggs >= 1) ||
+    (player.chickenName === 'Cumberbill Rockefeather' && player.stage >= 2 && player.location !== 'Coop') ||
+    abilities.some((a) => a.canAdjustAnyRollForEggs) ||
+    abilities.some((a) => a.canRerollAnyRollForEgg) ||
+    (abilities.some((a) => a.freeWeatherRedrawRoll) && !player.freeAbilityUsedThisTurn) ||
+    (abilities.some((a) => a.freeMoveAnotherPlayerForEgg) && !player.freeAbilityUsedThisTurn) ||
+    (abilities.some((a) => a.canAttackDiscardedGrubs) && state.grubDecks[discardSideOf(player)].discard.length > 0) ||
+    mayTagAlong(player)
+  );
+}
+
 export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction, pendingPick, setPendingPick, myPlayerId, displayName, playerNames }) {
   const [healAmount, setHealAmount] = useState(1);
   const [eatAmount, setEatAmount] = useState(1);
@@ -120,17 +160,9 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
   const label = displayName ?? player.id;
   const noActions = state.actionsRemainingThisTurn <= 0 || !canAct;
   const deadPlayers = state.players.filter((p) => !p.alive);
-  // Sunny/Nighttime: "once during this phase," on whichever of the
-  // player's turns they choose — engine remains the source of truth
-  // (useWeatherActionAdjustment throws if any of this is stale/wrong).
   const weather = activeWeatherEffect(state);
   const weatherName = activeWeatherName(state);
-  const weatherAdjustmentAvailable =
-    weather?.turnStartOncePerPhase &&
-    !player.weatherAdjustmentUsedThisPhase &&
-    !isImmuneToWeather(player.chickenName, player.stage, weatherName ?? '', weather.positive ?? false) &&
-    !player.pendingWeatherImmuneUntilNextTurn &&
-    !player.permanentWeatherImmuneUntilNextCard;
+  const weatherAdjustmentAvailable = canAdjustForWeather(state, player);
 
   const pickingAttackStrength =
     (pendingPick?.type === 'attack' || pendingPick?.type === 'attackWithCompanion') && pendingPick.step === 'strength';
@@ -163,37 +195,19 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
   const hasForesight = abilities.some((a) => a.drawTwoKeepOne);
   const nearbyAlivePlayers = state.players.filter((p) => p.id !== player.id && p.alive && p.location === player.location);
   const otherAlivePlayers = state.players.filter((p) => p.id !== player.id && p.alive);
-  // Tomb Raider only reaches the discard pile on your own side (same
-  // inside/outside rule as a normal Attack — see actions.ts's own check).
-  const discardSide = player.location === 'Coop' ? 'inside' : 'outside';
+  const discardSide = discardSideOf(player);
   const discardPile = state.grubDecks[discardSide].discard;
 
   function cancelPick() {
     setPendingPick(null);
   }
 
-  const canTagAlong = player.permanentTagAlongUnlocked || (player.chickenName === 'Wingston Coophill' && player.stage >= 2);
-
-  // Per-chicken/situational triggered abilities — not one of the 8 core
-  // actions, not a held card. The handoff doc doesn't cover these (they
-  // didn't exist in the prototype); grouped here under their own section,
-  // styled like the action tiles per the call made with the user rather
-  // than guessing at an unspecified design.
-  const hasSpecialAbilities =
-    weatherAdjustmentAvailable ||
-    (player.chickenName === 'Princess Layer' && !player.extraActionTokenAvailable && player.eggs >= 1) ||
-    (player.chickenName === 'Cumberbill Rockefeather' && player.stage >= 2 && player.location !== 'Coop') ||
-    abilities.some((a) => a.canAdjustAnyRollForEggs) ||
-    abilities.some((a) => a.canRerollAnyRollForEgg) ||
-    (abilities.some((a) => a.freeWeatherRedrawRoll) && !player.freeAbilityUsedThisTurn) ||
-    (abilities.some((a) => a.freeMoveAnotherPlayerForEgg) && !player.freeAbilityUsedThisTurn) ||
-    (abilities.some((a) => a.canAttackDiscardedGrubs) && discardPile.length > 0) ||
-    canTagAlong;
+  const canTagAlong = mayTagAlong(player);
 
   // The 8 actions below are color-coded by where core_rules.md's action
   // table allows them — the tag text/ink tells you where you need to be
-  // (playtest feedback, 2026-08-23). Kept in sync with mobilePlay.js's
-  // ACTION_TILES.
+  // (playtest feedback, 2026-08-23). The phone's version,
+  // which shows only what works where you are, is in mobilePlay.js.
   return html`
     <div class="action-bar">
       <div class="actions-header">
@@ -424,7 +438,7 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
       `}
 
       ${canAct &&
-      hasSpecialAbilities &&
+      hasSpecialAbilities(state, player) &&
       html`
         <div class="rail-section-head">
           <span class="rail-section-label">Special</span>

@@ -382,10 +382,3 @@
     opacity: 0;
   }
 }
-
-/* Phones have their own top bar with these buttons. */
-@media (max-width: 900px) {
-  .gs-topbar .fx-controls {
-    display: none;
-  }
-}

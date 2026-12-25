@@ -33,7 +33,8 @@ import { ProductionReveal } from './components/productionReveal.js';
 import { TargetDossier } from './components/targetDossier.js';
 import { ForesightPicker } from './components/foresightPicker.js';
 import { MobilePlay } from './components/mobilePlay.js';
-import { MobilePlayerSheet } from './components/mobilePlayerSheet.js';
+import { MobileTarget } from './components/mobileTarget.js';
+import { MobileDayEnd } from './components/mobileDayEnd.js';
 import { TableMoves } from './components/tableMoves.js';
 import { EndGameDialog } from './components/endGame.js';
 import { HowToPlay } from './components/howToPlay.js';
@@ -51,6 +52,7 @@ import { readStep, findSmallMoves, pendingGains } from './smallMoves.js';
 import { hold, releaseAll } from './shownCounts.js';
 import { actionSentence } from './actionSentences.js';
 import { useEffects } from './effects.js';
+import { usePhone } from './phone.js';
 import { findMoments, wasAway, endingText, turnId } from './moments.js';
 import { preload, upcomingArt } from './preload.js';
 import { chickenImagePath } from './chickenArt.js';
@@ -289,9 +291,9 @@ function App() {
   const [dayEndReveal, setDayEndReveal] = useState(null);
   const dismissedRevealKeyRef = useRef(null);
   const [pendingPick, setPendingPick] = useState(null);
-  // Mobile UI state (≤900px — see styles.css's .mobile-play-*, design
-  // mockups 7a-7c). Purely local presentation state, not synced.
-  const [mobilePlayerSheetOpen, setMobilePlayerSheetOpen] = useState(false);
+  // A phone gets screens of its own (mobilePlay.js and the other mobile*.js)
+  // instead of the board and its panels.
+  const phone = usePhone();
   // Desktop-only UI state (≥901px — see styles.css's .gs-side-panel/
   // .avatar-strip). Purely local presentation state, not synced.
   const [tableView, setTableView] = useState(false);
@@ -620,9 +622,12 @@ function App() {
       // Clear any lingering reveal the moment a new day-end opens — `step`
       // in TurnControls is derived from dayEndReveal, so a stale one here
       // would show yesterday's ledger instead of today's setup step.
-      if (isLastPlayerOfDay(view.state)) return { dayEndPending: true, dayEndReveal: null };
+      // pendingExchanges too: an amount sent just as the last exchange closed
+      // would otherwise count as this one's answer.
+      const dayEndOpens = { dayEndPending: true, dayEndReveal: null, pendingExchanges: {} };
+      if (isLastPlayerOfDay(view.state)) return dayEndOpens;
       const { state, dayEnd } = advanceToNextActor(endTurn(view.state));
-      return dayEnd ? { state, dayEndPending: true, dayEndReveal: null } : { state, dayEndPending: false };
+      return dayEnd ? { state, ...dayEndOpens } : { state, dayEndPending: false };
     });
   }
 
@@ -640,14 +645,14 @@ function App() {
     });
   }
 
-  function handleDayEndSubmit({ discardSide }) {
-    const mine = pendingExchanges[myPlayerId];
+  function handleDayEndSubmit({ discardSide, myEggs }) {
+    const mine = myEggs ?? pendingExchanges[myPlayerId];
     submitChange((view) => {
       const before = view.state;
       assertSameTurn(gameState, before);
       assertSameGrub(gameState, before, discardSide);
       // Everyone's amounts as saved right now, not as this device last saw
-      // them. My own may still be on its way there, so that one is local.
+      // them. My own comes with confirming the day, so that one is local.
       const amounts = mine === undefined ? view.pendingExchanges : { ...view.pendingExchanges, [myPlayerId]: mine };
       const exchanges = before.players
         .filter((p) => p.alive && amounts[p.id] > 0)
@@ -818,7 +823,6 @@ function App() {
     dismissedRevealKeyRef.current = null;
     setPendingPick(null);
     setInspectingTarget(null);
-    setMobilePlayerSheetOpen(false);
     setShowEndGame(false);
     setSoloFlow(false);
     setPendingName(null);
@@ -1047,10 +1051,8 @@ function App() {
     .filter((a) => formatLogEntry(a, playerNames))
     .reverse();
 
-  // Function, not a hoisted vnode — reused for both mobile's bottom sheet
-  // (unchanged, "Traits & Cards" overlay in mobilePlayerSheet.js) and, for
-  // the desktop rail below, passed in as the sidebar's `actionsSlot`;
-  // Preact can't render the same vnode instance twice.
+  // The desktop rail's `actionsSlot`. The phone shows only its special
+  // abilities (mobilePlay.js), hence a function rather than a vnode.
   const actionBar = () => html`<${ActionBar}
     state=${gameState}
     player=${currentPlayer}
@@ -1106,15 +1108,16 @@ function App() {
         myPlayerId=${myPlayer.id}
         onDone=${(batch) => setMoveBatches((queue) => queue.filter((b) => b !== batch))}
       />
-      ${error && html`<div class="error-banner">${error}</div>`}
+      ${error && html`<div class="error-banner" onClick=${() => setError(null)}>${error}</div>`}
       ${dossierTargetId &&
-      html`<${TargetDossier}
+      html`<${phone ? MobileTarget : TargetDossier}
         key=${`${dossierTargetType}-${dossierTargetId}`}
         state=${gameState}
         dispatch=${dispatch}
         pendingPick=${pendingPick}
         setPendingPick=${setPendingPick}
         myPlayerId=${myPlayerId}
+        playerNames=${playerNames}
         targetType=${dossierTargetType}
         targetId=${dossierTargetId}
         committing=${dossierCommitting}
@@ -1123,7 +1126,7 @@ function App() {
       ${pendingPick?.type === 'drawTwoKeepOne' &&
       html`<${ForesightPicker} state=${gameState} dispatch=${dispatch} pendingPick=${pendingPick} setPendingPick=${setPendingPick} myPlayerId=${myPlayerId} />`}
       ${dayEndPending &&
-      html`<${TurnControls}
+      html`<${phone ? MobileDayEnd : TurnControls}
         state=${gameState}
         onSubmitDayEnd=${handleDayEndSubmit}
         onCancel=${handleCancelDayEnd}
@@ -1137,110 +1140,98 @@ function App() {
         onEndGame=${() => setShowEndGame(true)}
       />`}
 
-      <div class="gs-topbar">
-        <span class="gs-title">FLOCK TOGETHER</span>
-        <div class="gs-divider"></div>
-        <div class="gs-season">
-          <span class="gs-season-label">SEASON</span>
-          <div class="season-pills">
-            ${SEASON_ORDER.map((s) => html`<span key=${s} class=${`season-pill ${s === gameState.season ? 'active' : ''}`}>${s.toUpperCase()}</span>`)}
-          </div>
-          <span class="gs-day">Day ${gameState.day} · Phase ${gameState.phase}</span>
-        </div>
-        <div class="gs-divider"></div>
-        <div class="gs-turnorder">
-          ${gameState.turnOrder.map(
-            (id) =>
-              html`<span
-                key=${id}
-                class=${`turn-avatar ${id === currentPlayerId ? 'active' : ''}`}
-                title=${playerNames[id] ?? id}
-                style=${{ background: playerColor(gameState, id) }}
-              >${(playerNames[id] ?? id).slice(0, 2)}</span>`,
-          )}
-          ${together &&
-          html`<span class=${`turn-label ${isMyTurn(gameState, myPlayerId) ? 'is-mine' : ''}`}>${turnLabel(gameState, myPlayerId, playerNames)}</span>`}
-        </div>
-        <div class="gs-spacer"></div>
-        ${reactButton()}
-        <${EffectsControls} />
-        <button type="button" class="howto-icon-btn" title="How to Play" onClick=${() => setShowHowToPlay(true)}>?</button>
-        <button type="button" class="table-view-toggle" onClick=${() => setTableView((v) => !v)}>
-          ⤢ ${tableView ? 'Exit table view' : 'Table view'}
-        </button>
-        <button type="button" class="table-view-toggle" onClick=${() => setShowEndGame(true)}>End game</button>
-      </div>
       ${showHowToPlay && html`<${HowToPlay} onClose=${() => setShowHowToPlay(false)} />`}
       ${endGameDialog()}
 
-      <div class="gs-mid">
-        ${!tableView && html`<div class="gs-side-panel">${sidebarPanel()}</div>`}
-        <div class="gs-board">
-          <${Board}
-            state=${gameState}
-            dispatch=${dispatch}
-            pendingPick=${pendingPick}
-            setPendingPick=${setPendingPick}
-            playerNames=${playerNames}
-            hereLocation=${myPlayer.location}
-            onInspectTarget=${(targetType, targetId) => setInspectingTarget({ targetType, targetId })}
-          />
-        </div>
-        ${!tableView &&
-        html`<div class="right-rail">
-          ${opponents.length > 0 &&
-          html`<${AvatarStrip}
-            opponents=${opponents}
-            currentPlayerId=${currentPlayerId}
+      ${phone
+        ? html`<${MobilePlay}
             state=${gameState}
             dispatch=${dispatch}
             pendingPick=${pendingPick}
             setPendingPick=${setPendingPick}
             myPlayerId=${myPlayerId}
             playerNames=${playerNames}
-          />`}
-          <div class="log-rail">
-            <div class="log-rail-title">LOG</div>
-            <div class="log-rail-entries">
-              ${recentLog.map((a, i) => html`<div key=${i} class="log-rail-entry">${formatLogEntry(a, playerNames)}</div>`)}
+            myPlayer=${myPlayer}
+            currentPlayer=${currentPlayer}
+            onEndTurn=${handleEndTurn}
+            onUseExtraAction=${() => handleUseExtraAction(currentPlayer.id)}
+            recentLog=${recentLog}
+            formatLogEntry=${formatLogEntry}
+            onInspectTarget=${(targetType, targetId) => setInspectingTarget({ targetType, targetId })}
+            onShowHowToPlay=${() => setShowHowToPlay(true)}
+            actionBarFactory=${actionBar}
+            reactions=${reactions}
+            onEndGame=${() => setShowEndGame(true)}
+          />`
+        : html`
+          <div class="gs-topbar">
+            <span class="gs-title">FLOCK TOGETHER</span>
+            <div class="gs-divider"></div>
+            <div class="gs-season">
+              <span class="gs-season-label">SEASON</span>
+              <div class="season-pills">
+                ${SEASON_ORDER.map((s) => html`<span key=${s} class=${`season-pill ${s === gameState.season ? 'active' : ''}`}>${s.toUpperCase()}</span>`)}
+              </div>
+              <span class="gs-day">Day ${gameState.day} · Phase ${gameState.phase}</span>
             </div>
+            <div class="gs-divider"></div>
+            <div class="gs-turnorder">
+              ${gameState.turnOrder.map(
+                (id) =>
+                  html`<span
+                    key=${id}
+                    class=${`turn-avatar ${id === currentPlayerId ? 'active' : ''}`}
+                    title=${playerNames[id] ?? id}
+                    style=${{ background: playerColor(gameState, id) }}
+                  >${(playerNames[id] ?? id).slice(0, 2)}</span>`,
+              )}
+              ${together &&
+              html`<span class=${`turn-label ${isMyTurn(gameState, myPlayerId) ? 'is-mine' : ''}`}>${turnLabel(gameState, myPlayerId, playerNames)}</span>`}
+            </div>
+            <div class="gs-spacer"></div>
+            ${reactButton()}
+            <${EffectsControls} />
+            <button type="button" class="howto-icon-btn" title="How to Play" onClick=${() => setShowHowToPlay(true)}>?</button>
+            <button type="button" class="table-view-toggle" onClick=${() => setTableView((v) => !v)}>
+              ⤢ ${tableView ? 'Exit table view' : 'Table view'}
+            </button>
+            <button type="button" class="table-view-toggle" onClick=${() => setShowEndGame(true)}>End game</button>
           </div>
-        </div>`}
-      </div>
-
-      <${MobilePlay}
-        state=${gameState}
-        dispatch=${dispatch}
-        pendingPick=${pendingPick}
-        setPendingPick=${setPendingPick}
-        myPlayerId=${myPlayerId}
-        playerNames=${playerNames}
-        myPlayer=${myPlayer}
-        currentPlayer=${currentPlayer}
-        opponents=${opponents}
-        onEndTurn=${handleEndTurn}
-        onUseExtraAction=${() => handleUseExtraAction(currentPlayer.id)}
-        recentLog=${recentLog}
-        formatLogEntry=${formatLogEntry}
-        onInspectTarget=${(targetType, targetId) => setInspectingTarget({ targetType, targetId })}
-        onOpenPlayerSheet=${() => setMobilePlayerSheetOpen(true)}
-        onShowHowToPlay=${() => setShowHowToPlay(true)}
-        actionBarFactory=${actionBar}
-        reactButton=${reactButton}
-        onEndGame=${() => setShowEndGame(true)}
-      />
-      ${mobilePlayerSheetOpen &&
-      html`<${MobilePlayerSheet}
-        player=${myPlayer}
-        state=${gameState}
-        dispatch=${dispatch}
-        pendingPick=${pendingPick}
-        setPendingPick=${setPendingPick}
-        myPlayerId=${myPlayerId}
-        displayName=${playerNames[myPlayer.id] ?? myPlayer.id}
-        playerNames=${playerNames}
-        onClose=${() => setMobilePlayerSheetOpen(false)}
-      />`}
+          <div class="gs-mid">
+            ${!tableView && html`<div class="gs-side-panel">${sidebarPanel()}</div>`}
+            <div class="gs-board">
+              <${Board}
+                state=${gameState}
+                dispatch=${dispatch}
+                pendingPick=${pendingPick}
+                setPendingPick=${setPendingPick}
+                playerNames=${playerNames}
+                hereLocation=${myPlayer.location}
+                onInspectTarget=${(targetType, targetId) => setInspectingTarget({ targetType, targetId })}
+              />
+            </div>
+            ${!tableView &&
+            html`<div class="right-rail">
+              ${opponents.length > 0 &&
+              html`<${AvatarStrip}
+                opponents=${opponents}
+                currentPlayerId=${currentPlayerId}
+                state=${gameState}
+                dispatch=${dispatch}
+                pendingPick=${pendingPick}
+                setPendingPick=${setPendingPick}
+                myPlayerId=${myPlayerId}
+                playerNames=${playerNames}
+              />`}
+              <div class="log-rail">
+                <div class="log-rail-title">LOG</div>
+                <div class="log-rail-entries">
+                  ${recentLog.map((a, i) => html`<div key=${i} class="log-rail-entry">${formatLogEntry(a, playerNames)}</div>`)}
+                </div>
+              </div>
+            </div>`}
+          </div>
+          `}
       <${TurnCue} state=${gameState} myPlayerId=${myPlayerId} ready=${!nextScene && !showFlockIntro && !dayEndPending} />
       <${Ambience} season=${gameState.season} weather=${activeWeatherName(gameState, myPlayer.id)} hushed=${!!nextScene || showFlockIntro} />
       ${reactionLayer(!!nextScene && !showFlockIntro)}
