@@ -185,6 +185,11 @@
   gap: 10px;
 }
 
+.table-die-dice {
+  display: flex;
+  gap: 14px;
+}
+
 .table-die-label {
   padding: 4px 12px;
   border-radius: 999px;

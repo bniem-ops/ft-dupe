@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards } from '../../engine/dist/src/index.js';
-import { readStep, findSmallMoves, pendingGains, dieCaption } from '../src/smallMoves.js';
+import { readStep, findSmallMoves, pendingGains, dieCaption, productionResult } from '../src/smallMoves.js';
 
 const newGame = () => {
   const s = createGame({
@@ -59,6 +59,26 @@ test('the production die rolls, and its egg comes out of it', () => {
   assert.deepEqual(brief(moves), ['die', 'gain eggs 1 die']);
   assert.equal(moves[0].settled, false);
   assert.equal(dieCaption(moves[0].entry).result, 'An egg!');
+});
+
+test('two production dice are both shown, with every egg they gave', () => {
+  const annie = { chickenName: 'Annie Yolkley', stage: 3, health: 6, maxHealth: 6, eggs: 0 };
+  const roll = (dice, patch) => {
+    const s = endTurn(withPlayer(newGame(), 'p2', { ...annie, ...patch }));
+    let i = 0;
+    const moves = movesOf(s, startTurn({ ...s, config: { ...s.config, rng: () => (dice[i++] - 0.5) / 6 } }));
+    return { brief: brief(moves), dice: productionResult(moves[0].entry).dice, result: dieCaption(moves[0].entry).result };
+  };
+  assert.deepEqual(roll([2, 5]), { brief: ['die', 'gain eggs 1 die'], dice: [{ roll: 2, hit: false }, { roll: 5, hit: true }], result: 'An egg!' });
+  assert.deepEqual(roll([4, 5]).brief, ['die', 'gain eggs 2 die']);
+  assert.equal(roll([4, 5]).result, '2 eggs!');
+  assert.equal(roll([1, 2]).result, 'No egg');
+  assert.equal(roll([2, 1], { permanentEggProductionBonus: 1 }).result, 'An egg! (+1 bonus)');
+});
+
+test('a production roll logged before every die was kept still reads', () => {
+  const entry = { type: 'productionRoll', playerId: 'p1', roll: 2, threshold: 3, eggAmount: 1, gained: true };
+  assert.deepEqual(productionResult(entry), { dice: [{ roll: 2, hit: true }], bonus: 0, eggs: 1 });
 });
 
 test('the day ending trades eggs for food and turns the Grub over', () => {

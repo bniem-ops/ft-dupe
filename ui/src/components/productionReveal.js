@@ -29,7 +29,7 @@ export function ProductionReveal({ player, dispatch, myPlayerId }) {
   return html`
     <div class="production-reveal">
       <div class="production-reveal-title">Production roll</div>
-      <div class="production-reveal-roll">You rolled a <b>${reveal.roll}</b> <span class="ref-text">(need ${reveal.threshold}+)</span></div>
+      <div class="production-reveal-roll">You rolled a <b>${reveal.roll}</b> <span class="ref-text">(need ${reveal.threshold}+${reveal.bonus ? `, +${reveal.bonus} bonus` : ''})</span></div>
       <div class=${`production-reveal-outcome ${reveal.gained ? 'is-hit' : 'is-miss'}`}>
         ${reveal.gained ? `Gains ${reveal.eggAmount} egg${reveal.eggAmount > 1 ? 's' : ''}` : 'No egg this time'}
       </div>

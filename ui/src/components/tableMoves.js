@@ -13,7 +13,7 @@ import { html } from 'htm/preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { playSound } from '../effects.js';
 import { release } from '../shownCounts.js';
-import { dieCaption, pendingGains } from '../smallMoves.js';
+import { dieCaption, pendingGains, productionResult } from '../smallMoves.js';
 import { grubImagePath } from '../grubArt.js';
 import { useMotion } from './opening.js';
 import { RollingDie } from './combatScene.js';
@@ -500,9 +500,12 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
 
 function TableDie({ entry, landed, factor }) {
   const { title, waiting, result, good } = dieCaption(entry);
+  const dice = entry.type === 'productionRoll' ? productionResult(entry).dice : [{ roll: entry.roll, hit: good }];
   return html`
     <div class=${`table-die ${landed ? 'has-landed' : ''}`} style=${{ left: `${dieLeft()}px` }}>
-      <div data-spot="die"><${RollingDie} roll=${entry.roll} triggered=${good} landed=${landed} factor=${factor} /></div>
+      <div class="table-die-dice" data-spot="die">
+        ${dice.map(({ roll, hit }, i) => html`<${RollingDie} key=${i} roll=${roll} triggered=${hit} landed=${landed} factor=${factor} />`)}
+      </div>
       <div class="table-die-label" role="status"><b>${title}</b> ${landed ? result : waiting}</div>
     </div>
   `;

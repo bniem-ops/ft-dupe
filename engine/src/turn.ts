@@ -54,6 +54,12 @@ export interface ProductionRollInfo {
   threshold: number;
   eggAmount: number;
   gained: boolean;
+  // Left out when they'd say nothing the fields above don't: `rolls` for a
+  // single die, `bonus` when there is none. Entries logged before these
+  // existed don't have them either.
+  rolls?: number[]; // every die, in order; `roll` is the first
+  bonus?: number; // added to each die before comparing it to the threshold
+  eggsGained?: number; // total across `rolls`; `eggAmount` is per hit
 }
 
 // `state` is needed (not just `player`/`rng`) for phase 6's weather
@@ -91,6 +97,7 @@ export function computeProductionRoll(
   const abilities = getActiveChickenAbilities(player.chickenName, player.stage);
   const totalRolls = 1 + abilities.reduce((sum, a) => sum + (a.extraProductionRolls ?? 0), 0);
   const battleCryBonus = nearbyAuraTeammateRollBonus(state, player.id); // Battle Cry
+  const bonus = player.permanentEggProductionBonus + battleCryBonus;
   const hadPreCommit = !!player.pendingRollIntercept || player.pendingRerollNextRoll;
 
   if (
@@ -104,15 +111,15 @@ export function computeProductionRoll(
     // adjustable value, so Strategem's clamp-to-1-6 and the reveal UI both
     // stay honest to an actual die.
     const baseRoll = rollDie(rng);
-    const gained = baseRoll + player.permanentEggProductionBonus + battleCryBonus >= threshold;
-    return { player, rollInfo: { roll: baseRoll, threshold, eggAmount, gained }, pausable: true };
+    const gained = baseRoll + bonus >= threshold;
+    return { player, rollInfo: { roll: baseRoll, threshold, eggAmount, gained, ...(bonus && { bonus }) }, pausable: true };
   }
 
   let updated = player;
-  let anyHit = false;
   let rerollAvailable = player.pendingRerollNextRoll;
   let interceptAvailable = !!player.pendingRollIntercept;
-  let firstRoll = 0;
+  const rolls: number[] = [];
+  let hits = 0;
   for (let i = 0; i < totalRolls; i++) {
     let baseRoll = rollDie(rng);
     if (rerollAvailable) {
@@ -126,15 +133,14 @@ export function computeProductionRoll(
       updated = applied.player;
       interceptAvailable = false;
     }
-    const roll = baseRoll + player.permanentEggProductionBonus + battleCryBonus;
-    if (i === 0) firstRoll = baseRoll;
-    if (roll >= threshold) {
+    rolls.push(baseRoll);
+    if (baseRoll + bonus >= threshold) {
       updated = { ...updated, eggs: updated.eggs + eggAmount };
-      anyHit = true;
+      hits++;
     }
   }
 
-  if (!anyHit) {
+  if (hits === 0) {
     for (const ability of abilities) {
       if (!ability.onProductionMiss) continue;
       const result = ability.onProductionMiss({ state, playerId: player.id });
@@ -144,7 +150,15 @@ export function computeProductionRoll(
     }
   }
 
-  return { player: updated, rollInfo: { roll: firstRoll, threshold, eggAmount, gained: anyHit }, pausable: false };
+  const rollInfo: ProductionRollInfo = {
+    roll: rolls[0],
+    threshold,
+    eggAmount,
+    gained: hits > 0,
+    ...(bonus && { bonus }),
+    ...(rolls.length > 1 && { rolls, eggsGained: hits * eggAmount }),
+  };
+  return { player: updated, rollInfo, pausable: false };
 }
 
 // Finalizes a paused pendingProductionReveal once the player responds
@@ -284,7 +298,7 @@ export function startTurn(state: GameState): GameState {
     if (rollInfo) {
       next = {
         ...next,
-        actionLog: [...next.actionLog, { type: 'productionRoll', playerId, roll: rollInfo.roll, threshold: rollInfo.threshold, eggAmount: rollInfo.eggAmount, gained: rollInfo.gained }],
+        actionLog: [...next.actionLog, { type: 'productionRoll', playerId, ...rollInfo }],
       };
     }
   }
