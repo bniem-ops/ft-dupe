@@ -178,11 +178,25 @@ export function pendingGains(moves) {
   return gains;
 }
 
+// What a production roll came to: every die with whether it earned an egg,
+// the bonus each one got, and the eggs in all. Entries from games already in
+// progress may only have the first die, and then `gained` is all that's known.
+export function productionResult(entry) {
+  const bonus = entry.bonus ?? 0;
+  const dice = entry.rolls
+    ? entry.rolls.map((roll) => ({ roll, hit: roll + bonus >= entry.threshold }))
+    : [{ roll: entry.roll, hit: entry.gained }];
+  return { dice, bonus, eggs: entry.gained ? (entry.eggsGained ?? entry.eggAmount) : 0 };
+}
+
 // The die's caption, before and after it lands.
 export function dieCaption(entry) {
   if (entry.type === 'productionRoll') {
-    const need = `Egg on ${entry.threshold}+`;
-    return { title: 'Production', waiting: need, result: entry.gained ? (entry.eggAmount > 1 ? `${entry.eggAmount} eggs!` : 'An egg!') : 'No egg', good: entry.gained };
+    const { dice, bonus, eggs } = productionResult(entry);
+    const plus = bonus ? ` (+${bonus} bonus)` : '';
+    const waiting = `Egg on ${dice.length > 1 ? 'each ' : ''}${entry.threshold}+${plus}`;
+    const result = (eggs > 1 ? `${eggs} eggs!` : eggs === 1 ? 'An egg!' : 'No egg') + plus;
+    return { title: 'Production', waiting, result, good: entry.gained };
   }
   if (entry.type === 'weatherRoll') {
     return { title: entry.cardName, waiting: '…', result: entry.triggered ? entry.effectText : 'No effect', good: false };

@@ -211,7 +211,7 @@ export interface PlayerState {
   // action. Scope note: only the single-roll case pauses — a player who also
   // stacks an extra-roll ability (High Producer) still auto-resolves as
   // before, documented simplification rather than a silent bug.
-  pendingProductionReveal: { roll: number; threshold: number; eggAmount: number; gained: boolean } | null;
+  pendingProductionReveal: { roll: number; threshold: number; eggAmount: number; gained: boolean; bonus?: number } | null;
   // Phase 11i: "For 1 Turn, borrow an unlocked ability from a teammate" —
   // a reference (chicken name + stage), not the ability object itself
   // (which can hold functions and wouldn't survive Firestore sync), looked
@@ -506,6 +506,12 @@ export interface ProductionRollLogEntry {
   eggAmount: number;
   gained: boolean;
   method?: 'rerolled' | 'adjusted';
+  // Left out when they'd say nothing the fields above don't: `rolls` for a
+  // single die, `bonus` when there is none. Entries logged before these
+  // existed don't have them either.
+  rolls?: number[]; // every die, in order; `roll` is the first
+  bonus?: number; // added to each die before comparing it to the threshold
+  eggsGained?: number; // total across `rolls`; `eggAmount` is per hit
 }
 
 // One roll made while resolving a single Attack — the target's own

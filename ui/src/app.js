@@ -48,7 +48,7 @@ import { Ambience } from './components/ambience.js';
 import { useReactions, ReactButton, ReactionRow, ReactionBubbles } from './components/reactions.js';
 import { turnLabel, isMyTurn } from './turnCue.js';
 import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
-import { readStep, findSmallMoves, pendingGains } from './smallMoves.js';
+import { productionResult, readStep, findSmallMoves, pendingGains } from './smallMoves.js';
 import { hold, releaseAll } from './shownCounts.js';
 import { actionSentence } from './actionSentences.js';
 import { useEffects } from './effects.js';
@@ -117,9 +117,11 @@ function formatLogEntry(action, playerNames) {
       return html`${name(action.playerId)} drew a <b>Bonus Card</b>.`;
     case 'productionRoll': {
       const methodNote = action.method === 'rerolled' ? ' (rerolled via Deus Eggs Machina)' : action.method === 'adjusted' ? ' (adjusted via Strategem)' : '';
-      return action.gained
-        ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> for production (needed ${action.threshold}+)${methodNote} — gained ${action.eggAmount} egg${action.eggAmount > 1 ? 's' : ''}.`
-        : html`${name(action.playerId)} rolled a <b>${action.roll}</b> for production (needed ${action.threshold}+)${methodNote} — no egg this time.`;
+      const { dice, bonus, eggs } = productionResult(action);
+      const rolled = dice.map(({ roll }, i) => html`${i > 0 ? ' and ' : ''}a <b>${roll}</b>`);
+      const bonusNote = bonus ? ` with +${bonus}${dice.length > 1 ? ' to each' : ''}` : '';
+      const outcome = eggs > 0 ? `gained ${eggs} egg${eggs > 1 ? 's' : ''}.` : 'no egg this time.';
+      return html`${name(action.playerId)} rolled ${rolled}${bonusNote} for production (needed ${action.threshold}+)${methodNote} — ${outcome}`;
     }
     case 'combatOutcome':
       return outcomeSentence(action, name);

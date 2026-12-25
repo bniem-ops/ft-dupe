@@ -738,7 +738,8 @@ export function resolveProductionReveal(
     method = 'adjusted';
   }
 
-  const gained = roll + player.permanentEggProductionBonus + battleCryBonus >= pending.threshold;
+  const bonus = player.permanentEggProductionBonus + battleCryBonus;
+  const gained = roll + bonus >= pending.threshold;
   const cleared = { ...spentPlayer, pendingProductionReveal: null };
   const resolvedPlayer = applyProductionOutcome(state, cleared, gained, pending.eggAmount);
   const afterPlayer: GameState = { ...state, players: replacePlayer(state.players, resolvedPlayer) };
@@ -747,7 +748,7 @@ export function resolveProductionReveal(
     ...afterPlayer,
     actionLog: [
       ...afterPlayer.actionLog,
-      { type: 'productionRoll', playerId, roll, threshold: pending.threshold, eggAmount: pending.eggAmount, gained, method },
+      { type: 'productionRoll', playerId, roll, threshold: pending.threshold, eggAmount: pending.eggAmount, gained, method, ...(bonus && { bonus }) },
     ],
   };
 }
