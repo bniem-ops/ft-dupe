@@ -1,6 +1,7 @@
 import { html } from 'htm/preact';
-import { findPredator, loadGrubCards, seasonCardList, OUTSIDE_LOCATIONS, getOwnAndBorrowedAbilities } from '../engine.js';
-import { monogram, SEASON_COLORS } from '../cardVisuals.js';
+import { findPredator, loadGrubCards, OUTSIDE_LOCATIONS } from '../engine.js';
+import { monogram } from '../cardVisuals.js';
+import { reachesAllGrubs, sideOf } from '../rules.js';
 import { chickenImagePath } from '../chickenArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { grubImagePath } from '../grubArt.js';
@@ -15,9 +16,8 @@ export const PLAYER_COLORS = ['#a8332a', '#2a6b91', '#3f7a48', '#6a4a6e', '#b882
 // all three difficulty-tier scans below). Pulled directly from the design
 // mockup's current 4a/4b turns — NOT from turn 2b's "anchor coordinate
 // table", which documents an earlier pass that 4a/4b were hand-tweaked past
-// without updating 2b back (bonusDeck/bonusDiscard/grubDiscard/weatherTrack
-// all drifted; the day track and the four predator slots below don't exist
-// in 2b's table at all). Every on-board element is one `{ x, y }` positioned
+// without updating 2b back (bonusDeck/bonusDiscard/grubDiscard all drifted;
+// the four predator slots below don't exist in 2b's table at all). Every on-board element is one `{ x, y }` positioned
 // with left:x%; top:y%; transform:translate(-50%,-50%) — nothing
 // re-measures on resize, and swapping in a higher-res scan of the same
 // composition changes nothing but the image file.
@@ -30,9 +30,9 @@ export const PLAYER_COLORS = ['#a8332a', '#2a6b91', '#3f7a48', '#6a4a6e', '#b882
 // needs the extra room, not just whichever happens to be occupied right
 // now (a peg can land anywhere on a Move).
 export const BOARD_ANCHORS = {
-  bonusDeck: { x: 5, y: 10 },
-  bonusDiscard: { x: 15.65, y: 10 },
-  grubDiscard: { x: 95.2, y: 9.9 },
+  bonusDeck: { x: 5.2, y: 8.6 },
+  bonusDiscard: { x: 14.2, y: 8.6 },
+  grubDiscard: { x: 94.6, y: 8.6 },
   goldenGables: { x: 22, y: 47, w: 15.5, h: 9.5 },
   badlands: { x: 65, y: 31, w: 15.5, h: 9.5 },
   grubsOutside: { x: 85.8, y: 42 },
@@ -40,7 +40,6 @@ export const BOARD_ANCHORS = {
   coop: { x: 59.7, y: 66.5, w: 17.5, h: 9 },
   hendredAcreWood: { x: 11, y: 87, w: 15.5, h: 9.5 },
   gritStones: { x: 88, y: 84, w: 15.5, h: 9.5 },
-  weatherTrack: { x: 27.2, y: 89.9 },
 };
 
 // The location NAME banner is a separately-positioned small tag, not part
@@ -73,12 +72,11 @@ export const PREDATOR_ANCHORS = {
 // from the design's printed-slot widths, not guessed — this is what was
 // making the on-board cards too wide before.
 const BOARD_CARD_WIDTHS = {
-  bonusDeck: 9.3,
-  bonusDiscard: 9.3,
-  grubDiscard: 8.7,
-  grubsInside: 10.4,
-  grubsOutside: 10.4,
-  weatherTrack: 10.4,
+  bonusDeck: 8,
+  bonusDiscard: 8,
+  grubDiscard: 8,
+  grubsInside: 11.6,
+  grubsOutside: 11.6,
 };
 
 // Minimum height (cqh) for the small deck/pile slots — a floor, not a
@@ -86,30 +84,15 @@ const BOARD_CARD_WIDTHS = {
 // a card never gets forced shorter than its content needs, and the min
 // itself shrinks proportionally as the board does since cqh is relative to
 // the board's own rendered height, not a fixed pixel value.
-// bonusDeck/bonusDiscard/grubDiscard sit near the top of the board (y≈10)
-// and are centered on that anchor via translateY(-50%), so a height as
-// tall as the grub piles' 20.9 pushed their top edge above y=0 and got
-// clipped by the board's overflow:hidden — back to the design's own
-// (shorter) heights for these three specifically.
+// The piles near the top stay short: taller ones ran off the top edge or
+// onto the Golden Gables predator.
 const BOARD_CARD_MIN_HEIGHTS = {
-  bonusDeck: 17.5,
-  bonusDiscard: 17.5,
-  grubDiscard: 16.7,
+  bonusDeck: 13.6,
+  bonusDiscard: 13.6,
+  grubDiscard: 13.6,
   grubsInside: 20.9,
   grubsOutside: 20.9,
 };
-
-// Day track — 7 cells, current day carries the weathervane token — laid
-// across open ground at the bottom of the board, clear of the weather slot
-// (which now sits to the left, matching 4a/4b's actual weatherTrack
-// position above).
-const DAY_TRACK_Y = 94.15;
-const DAY_TRACK_XS = [36.0, 41.38, 46.76, 52.14, 57.52, 62.9, 68.28];
-
-// Season key — a stacked SPRING/SUMMER/FALL legend just past the day
-// track's last cell, same row (4a/4b).
-const SEASON_KEY_ANCHOR = { x: 75.5, y: 94.15 };
-const SEASON_ORDER = ['Spring', 'Summer', 'Fall'];
 
 export const LOCATION_ANCHOR_KEY = {
   Coop: 'coop',
@@ -144,13 +127,6 @@ export function boardImageForDifficulty(difficulty) {
 
 export function playerColor(state, playerId) {
   return PLAYER_COLORS[state.turnOrder.indexOf(playerId) % PLAYER_COLORS.length];
-}
-
-function activeWeatherCard(state) {
-  const active = state.weather.active;
-  if (!active) return null;
-  const cards = seasonCardList(active.season.toLowerCase(), state.config.eggspansion);
-  return cards[active.cardIndex] ?? null;
 }
 
 // Painted peg card (docs/design-handoff: painterly, 5c) — replaces the old
@@ -240,30 +216,30 @@ function PredatorCard({ predator, clickable, onSelect }) {
         <div class="health-bar"><div class="health-fill" style=${{ width: `${(predator.health / predator.maxHealth) * 100}%` }}></div></div>
         ${predator.defeated
           ? html`<div class="ref-text loot">Defeated</div>`
-          : html`<div class="ref-text">Return attack ${stageData?.returnAttack ?? '?'}${stageData?.effect ? ' + effect' : ''}</div>`}
+          : html`<div class="ref-text">Returns ${stageData?.returnAttack ?? '?'}${stageData?.effect ? ' + effect' : ''}</div>`}
       </div>
     </div>
   `;
 }
 
-// The painted oval itself — where tokens sit and what you click to move
-// there. Shape and position are independent of the name banner (see
-// LocationBanner below), matching 4a/4b's structure.
-function LocationOval({ name, anchor, state, dispatch, pendingPick, setPendingPick, playerNames, hereLocation }) {
-  const pickingMove = pendingPick?.type === 'move';
-  const isHere = hereLocation === name;
-
-  function move() {
-    dispatch({ type: 'move', playerId: pendingPick.playerId, destination: name });
-    setPendingPick(null);
-  }
-
+// The painted oval itself: where tokens sit, and what you click when a place
+// is being picked (`placePick`, from app.js). Shape and position are
+// independent of the name banner (see LocationBanner below), matching
+// 4a/4b's structure.
+function LocationOval({ name, anchor, state, placePick, onRefuse, playerNames, hereLocation }) {
+  const open = placePick && placePick.from !== name;
+  const shut = open ? placePick.closed?.(name) : null;
+  const choose = () => (shut ? onRefuse(shut) : placePick.onPick(name));
   return html`
     <div
-      class=${`loc-oval ${isHere ? 'is-here' : ''} ${pickingMove ? 'is-target' : ''}`}
+      class=${`loc-oval ${hereLocation === name ? 'is-here' : ''} ${open ? 'is-target' : ''} ${shut ? 'is-shut' : ''}`}
       style=${{ ...anchorStyle(anchor), width: `${anchor.w}%`, height: `${anchor.h}%` }}
       data-spot=${`place:${name}`}
-      onClick=${pickingMove ? move : undefined}
+      role=${open ? 'button' : undefined}
+      tabindex=${open ? 0 : undefined}
+      aria-label=${open ? `Go to ${name}` : undefined}
+      onClick=${open ? choose : undefined}
+      onKeyDown=${open ? (e) => e.key === 'Enter' && choose() : undefined}
     >
       <${PlayerTokens} state=${state} location=${name} playerNames=${playerNames} />
     </div>
@@ -283,7 +259,7 @@ function LocationBanner({ name, anchor, hereLocation }) {
 // A predator's card floats above its location's oval as its own
 // independently-anchored slot (design mockup turns 4a/4b), rather than
 // nesting inside the location box — see PREDATOR_ANCHORS above.
-function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendingPick, onInspectTarget }) {
+function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendingPick, onInspectTarget, onRefuse }) {
   const predator = state.predators.find((p) => p.location === location);
   if (!predator) return null;
 
@@ -295,7 +271,13 @@ function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendi
   // uses the separate cardTarget flow) requires being at the Predator's
   // location — mirrors actions.ts's own check, so the board never
   // highlights a target the engine would then reject.
-  const attackTargetReachable = !pickingAttackTarget || (predator.location === actingPlayer?.location && !predator.cannotBeAttackedToday);
+  const outOfReach = !pickingAttackTarget
+    ? null
+    : predator.location !== actingPlayer.location
+      ? `${predator.name} is in ${predator.location}. You can only attack a Predator where you are.`
+      : predator.cannotBeAttackedToday
+        ? `${predator.name} can’t be attacked on the day someone moves in.`
+        : null;
 
   function selectPredator() {
     if (pickingCardTarget) {
@@ -313,10 +295,12 @@ function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendi
     // A plain Attack opens the dossier (design mockup 6a) — it's the
     // confirm step itself, no separate strength screen after it.
     // attackWithCompanion keeps the existing inline strength picker
-    // (actionBar.js), out of scope for the dossier this pass. Either way,
-    // an unreachable target (wrong location) falls through to a read-only
-    // inspect instead of arming something the engine would reject.
-    if (pickingAttackTarget && attackTargetReachable) {
+    // (actionBar.js), out of scope for the dossier this pass.
+    if (outOfReach) {
+      onRefuse(outOfReach);
+      return;
+    }
+    if (pickingAttackTarget) {
       setPendingPick({ ...pendingPick, step: pendingPick.type === 'attack' ? 'dossier' : 'strength', targetType: 'predator', targetId: predator.name });
       return;
     }
@@ -324,39 +308,14 @@ function PredatorSlot({ location, anchor, state, dispatch, pendingPick, setPendi
   }
 
   return html`
-    <div class="board-slot predator-slot" data-spot=${`foe:${predator.name}`} style=${{ ...anchorStyle(anchor), width: `${anchor.w}cqw` }}>
+    <div class=${`board-slot predator-slot ${outOfReach ? 'is-out-of-reach' : ''}`} data-spot=${`foe:${predator.name}`} style=${{ ...anchorStyle(anchor), width: `${anchor.w}cqw` }}>
       <${PredatorCard} predator=${predator} clickable=${predator.revealed && !predator.defeated} onSelect=${selectPredator} />
       ${predator.revealed && html`<${PredatorRules} predator=${predator} side=${anchor.x < 50 ? 'right' : 'left'} />`}
     </div>
   `;
 }
 
-function DayTrack({ day }) {
-  return html`
-    <div class="day-track">
-      ${DAY_TRACK_XS.map(
-        (x, i) => html`
-          <div key=${i + 1} class=${`day-cell ${day === i + 1 ? 'is-current' : ''}`} style=${{ left: `${x}%`, top: `${DAY_TRACK_Y}%`, transform: 'translate(-50%,-50%)' }}>
-            ${day === i + 1 ? html`<span class="day-token">${i + 1}</span>` : html`<span class="day-num">${i + 1}</span>`}
-          </div>
-        `,
-      )}
-    </div>
-  `;
-}
-
-function SeasonKey({ season }) {
-  return html`
-    <div class="season-key" style=${anchorStyle(SEASON_KEY_ANCHOR)}>
-      ${SEASON_ORDER.map(
-        (s) =>
-          html`<span key=${s} class=${`season-key-pill season-${s.toLowerCase()} ${s === season ? 'is-active' : ''}`}>${s.toUpperCase()}</span>`,
-      )}
-    </div>
-  `;
-}
-
-function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendingPick, onInspectTarget }) {
+function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendingPick, onInspectTarget, onRefuse }) {
   const pickingAttackTarget =
     (pendingPick?.type === 'attack' || pendingPick?.type === 'attackWithCompanion') && pendingPick.step === 'target';
   const pickingCardTarget = pendingPick?.type === 'cardTarget' && pendingPick.step === 'target';
@@ -367,9 +326,12 @@ function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendin
   // unless the player holds Informant Network (Shellock Holmes S2), which
   // lifts that requirement entirely.
   const actingPlayer = pickingAttackTarget ? state.players.find((p) => p.id === pendingPick.playerId) : null;
-  const playerSide = actingPlayer ? (actingPlayer.location === 'Coop' ? 'inside' : 'outside') : null;
-  const mayAttackAnyLocation = actingPlayer ? getOwnAndBorrowedAbilities(actingPlayer).some((a) => a.mayAttackGrubsFromAnyLocation) : false;
-  const attackTargetReachable = !pickingAttackTarget || mayAttackAnyLocation || side === playerSide;
+  const outOfReach =
+    actingPlayer && side !== sideOf(actingPlayer) && !reachesAllGrubs(actingPlayer)
+      ? side === 'inside'
+        ? 'That Grub is in the Coop. Go there to fight it.'
+        : 'That Grub is outside. Leave the Coop to fight it.'
+      : null;
   const clickable = !!card;
 
   function select() {
@@ -387,9 +349,13 @@ function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendin
     }
     // Same generalized dossier flow as PredatorSlot (design mockup 6a):
     // a plain Attack opens it as the confirm step; attackWithCompanion
-    // keeps the existing inline strength picker; anything unreachable or
-    // unarmed falls to a read-only inspect.
-    if (pickingAttackTarget && attackTargetReachable) {
+    // keeps the existing inline strength picker; with nothing armed it's a
+    // read-only inspect.
+    if (outOfReach) {
+      onRefuse(outOfReach);
+      return;
+    }
+    if (pickingAttackTarget) {
       setPendingPick({ ...pendingPick, step: pendingPick.type === 'attack' ? 'dossier' : 'strength', targetType: 'grub', targetId: side });
       return;
     }
@@ -397,7 +363,7 @@ function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendin
   }
 
   return html`
-    <div class=${`card-plate kind-grub ${clickable ? 'clickable' : ''}`} onClick=${clickable ? select : undefined}>
+    <div class=${`card-plate kind-grub ${clickable ? 'clickable' : ''} ${outOfReach ? 'is-out-of-reach' : ''}`} onClick=${clickable ? select : undefined}>
       <div class="card-plate-header">
         <span>${side === 'inside' ? 'INSIDE GRUB' : 'OUTSIDE GRUB'}</span>
         ${card && html`<span>${deckSide.faceUp.currentHealth}/${card.health}</span>`}
@@ -429,8 +395,21 @@ export function WalkingGround() {
   return html`<div class="walking-ground" data-walking-ground aria-hidden="true"></div>`;
 }
 
-export function Board({ state, dispatch, pendingPick, setPendingPick, playerNames, hereLocation, onInspectTarget }) {
-  const weatherCard = activeWeatherCard(state);
+// Asks the player to click something on the board, in place of a dropdown.
+function PickBanner({ title, sub, onCancel }) {
+  return html`
+    <div class="pick-banner" role="status">
+      <strong>${title}</strong>
+      <span>${sub}</span>
+      ${onCancel && html`<button type="button" onClick=${onCancel}>Cancel</button>`}
+    </div>
+  `;
+}
+
+// `ask` is what the banner says, or null. `placePick` turns the places into
+// buttons: { from, closed(place) -> why not, onPick(place) }. `children` is
+// what sits along the bottom edge.
+export function Board({ state, dispatch, pendingPick, setPendingPick, ask, placePick, onRefuse, playerNames, hereLocation, onInspectTarget, children }) {
   const locations = ['Coop', ...OUTSIDE_LOCATIONS];
   const grubDiscardCount = state.grubDecks.inside.discard.length + state.grubDecks.outside.discard.length;
 
@@ -438,9 +417,6 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
     <div class="board board-photo" data-spot="board">
       <img class="board-img" src=${boardImageForDifficulty(state.config.difficulty)} alt="Flock Together board" />
       <div class="board-scrim"></div>
-
-      <${DayTrack} day=${state.day} />
-      <${SeasonKey} season=${state.season} />
 
       <div class="board-locations">
         ${locations.map(
@@ -450,9 +426,8 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
               name=${loc}
               anchor=${BOARD_ANCHORS[LOCATION_ANCHOR_KEY[loc]]}
               state=${state}
-              dispatch=${dispatch}
-              pendingPick=${pendingPick}
-              setPendingPick=${setPendingPick}
+              placePick=${placePick}
+              onRefuse=${onRefuse}
               playerNames=${playerNames}
               hereLocation=${hereLocation}
             />`,
@@ -474,6 +449,7 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
             pendingPick=${pendingPick}
             setPendingPick=${setPendingPick}
             onInspectTarget=${onInspectTarget}
+            onRefuse=${onRefuse}
           />`,
       )}
 
@@ -481,16 +457,17 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
         <div class="card-plate kind-bonus">
           <div class="card-plate-header"><span>BONUS</span></div>
           <div class="card-plate-art"><span class="monogram">${state.bonusDeck.drawPile.length}</span></div>
-          <div class="card-plate-body"><div class="ref-text">face down</div></div>
         </div>
       </div>
       <div class="board-slot" data-spot="bonusDiscard" style=${slotStyle('bonusDiscard')} title="Bonus discard pile">
         <div class="card-plate kind-empty">
+          <span class="card-plate-pile">DISCARD</span>
           <span class="card-plate-count">${state.bonusDeck.discard.length}</span>
         </div>
       </div>
       <div class="board-slot" data-spot="grubDiscard" style=${slotStyle('grubDiscard')} title="Grub discard pile">
         <div class="card-plate kind-empty kind-grub-empty">
+          <span class="card-plate-pile">GRUBS</span>
           <span class="card-plate-count">${grubDiscardCount}</span>
         </div>
       </div>
@@ -504,6 +481,7 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
           pendingPick=${pendingPick}
           setPendingPick=${setPendingPick}
           onInspectTarget=${onInspectTarget}
+          onRefuse=${onRefuse}
         />
       </div>
       <div class="board-slot" data-spot="grub:outside" style=${slotStyle('grubsOutside')}>
@@ -515,26 +493,12 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, playerName
           pendingPick=${pendingPick}
           setPendingPick=${setPendingPick}
           onInspectTarget=${onInspectTarget}
+          onRefuse=${onRefuse}
         />
       </div>
 
-      <div class="board-slot" style=${slotStyle('weatherTrack')}>
-        <div class="card-plate kind-weather">
-          <div class="card-plate-stripe" style=${{ background: SEASON_COLORS[state.season] ?? 'var(--gs-ochre)' }}></div>
-          <div class="card-plate-body">
-            ${weatherCard
-              ? html`
-                  <div class="weather-name">${(weatherCard.name ?? 'Unnamed weather').toUpperCase()}</div>
-                  <div class="weather-tag">${state.season.toUpperCase()} · DAY ${state.day}</div>
-                  <div class="ref-text card-effect-text">${weatherCard.effect ?? ''}</div>
-                `
-              : html`
-                  <div class="weather-name">NO WEATHER</div>
-                  <div class="weather-tag">${state.season.toUpperCase()} · DAY ${state.day}</div>
-                `}
-          </div>
-        </div>
-      </div>
+      ${children}
+      ${ask && html`<${PickBanner} ...${ask} />`}
       <${WalkingGround} />
     </div>
   `;

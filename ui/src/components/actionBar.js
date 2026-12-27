@@ -7,25 +7,9 @@ import {
   getOwnAndBorrowedAbilities,
   maxAttackStrengthFor,
   attackCostFor,
-  OUTSIDE_LOCATIONS,
   loadGrubCards,
 } from '../engine.js';
-
-const ALL_LOCATIONS = ['Coop', ...OUTSIDE_LOCATIONS];
-
-// Mirrors actions.ts's healCap/eatCap exactly, including eatCap's 0 for
-// stage 3 — Hens/Roosters have no meal-counter benefit left to level into
-// (mealsToNext is null past stage 3), so Eat is a deliberate no-op there,
-// not a UI oversight. Used both for greying out invalid amounts and for
-// disabling the button entirely when no nonzero amount is ever valid; the
-// engine remains the source of truth and any miss here still surfaces via
-// the dispatch error banner.
-export function healCap(stage) {
-  return stage === 1 ? 1 : stage === 2 ? 2 : 3;
-}
-export function eatCap(stage) {
-  return stage === 1 ? 1 : stage === 2 ? 2 : 0;
-}
+import { cannotBecause, mostToEat, mostToHeal, sideOf } from '../rules.js';
 
 // Left rail redesign (design 7a / 6b): one dark plate per action, color only
 // in the icon and the trailing legality tag. `where` is the actual location
@@ -44,12 +28,14 @@ const ACTION_META = {
   attack: { icon: '⚔️', where: 'ANY', ink: 'var(--gs-ink-attack)' },
 };
 
-function ActionTile({ meta, label, disabled, onClick }) {
+// `why` is the reason it can't be used right now. The button stays
+// clickable then, so that pressing it can say so.
+function ActionTile({ meta, label, why, wide, onClick, onRefuse }) {
   return html`
-    <button type="button" class="rail-action-btn" disabled=${disabled} onClick=${onClick}>
+    <button type="button" class=${`rail-action-btn ${wide ? 'is-wide' : ''}`} aria-disabled=${!!why} title=${why ?? undefined} onClick=${why ? () => onRefuse(why) : onClick}>
       <span class="rail-action-icon">${meta.icon}</span>
-      <span>${label}</span>
-      <span class="rail-action-tag" style=${{ color: meta.ink, opacity: 0.8 }}>${meta.where}</span>
+      <span class="rail-action-label">${label}</span>
+      <span class="rail-action-tag" style=${{ color: meta.ink }}>${meta.where}</span>
     </button>
   `;
 }
@@ -65,7 +51,7 @@ export function AmountPicker({ min, max, value, onChange }) {
     <div class="amount-picker-row">
       ${options.map(
         (n) => html`
-          <button key=${n} type="button" class=${`amount-picker-box ${n === value ? 'selected' : ''}`} onClick=${() => onChange(n)}>
+          <button key=${n} type="button" class=${`amount-picker-box ${n === value ? 'selected' : ''}`} aria-pressed=${n === value} onClick=${() => onChange(n)}>
             ${n}
           </button>
         `,
@@ -86,7 +72,7 @@ export function TargetChipRow({ candidates, selected, onSelect, emptyLabel }) {
     <div class="target-chip-row">
       ${candidates.map(
         (c) => html`
-          <button key=${c.id} type="button" class=${`target-chip ${selected === c.id ? 'selected' : ''}`} onClick=${() => onSelect(c.id)}>
+          <button key=${c.id} type="button" class=${`target-chip ${selected === c.id ? 'selected' : ''}`} aria-pressed=${selected === c.id} onClick=${() => onSelect(c.id)}>
             ${c.label}
           </button>
         `,
@@ -111,10 +97,6 @@ function canAdjustForWeather(state, player) {
 
 const mayTagAlong = (player) => player.permanentTagAlongUnlocked || (player.chickenName === 'Wingston Coophill' && player.stage >= 2);
 
-// Tomb Raider only reaches the discard pile on your own side (same
-// inside/outside rule as a normal Attack; see actions.ts's own check).
-const discardSideOf = (player) => (player.location === 'Coop' ? 'inside' : 'outside');
-
 // Per-chicken/situational triggered abilities: not one of the 8 core
 // actions, not a held card. The handoff doc doesn't cover these (they
 // didn't exist in the prototype); grouped under their own section, styled
@@ -130,14 +112,13 @@ export function hasSpecialAbilities(state, player) {
     abilities.some((a) => a.canRerollAnyRollForEgg) ||
     (abilities.some((a) => a.freeWeatherRedrawRoll) && !player.freeAbilityUsedThisTurn) ||
     (abilities.some((a) => a.freeMoveAnotherPlayerForEgg) && !player.freeAbilityUsedThisTurn) ||
-    (abilities.some((a) => a.canAttackDiscardedGrubs) && state.grubDecks[discardSideOf(player)].discard.length > 0) ||
+    (abilities.some((a) => a.canAttackDiscardedGrubs) && state.grubDecks[sideOf(player)].discard.length > 0) ||
     mayTagAlong(player)
   );
 }
 
-export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction, pendingPick, setPendingPick, myPlayerId, displayName, playerNames }) {
-  const [healAmount, setHealAmount] = useState(1);
-  const [eatAmount, setEatAmount] = useState(1);
+export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setPendingPick, myPlayerId, displayName, playerNames }) {
+  const [amount, setAmount] = useState(1); // to eat or heal
   const [attackStrength, setAttackStrength] = useState(1);
   const [broodTarget, setBroodTarget] = useState('');
   const [tagAlongTarget, setTagAlongTarget] = useState('');
@@ -146,7 +127,6 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
   const [strategemDirection, setStrategemDirection] = useState('1');
   const [deusTarget, setDeusTarget] = useState('');
   const [guideTarget, setGuideTarget] = useState('');
-  const [guideDestination, setGuideDestination] = useState('');
   const [companionId, setCompanionId] = useState('');
   const [companionStrength, setCompanionStrength] = useState(1);
   const [discardIndex, setDiscardIndex] = useState('');
@@ -195,7 +175,9 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
   const hasForesight = abilities.some((a) => a.drawTwoKeepOne);
   const nearbyAlivePlayers = state.players.filter((p) => p.id !== player.id && p.alive && p.location === player.location);
   const otherAlivePlayers = state.players.filter((p) => p.id !== player.id && p.alive);
-  const discardSide = discardSideOf(player);
+  // Tomb Raider only reaches the discard pile on your own side (same
+  // inside/outside rule as a normal Attack; see actions.ts's own check).
+  const discardSide = sideOf(player);
   const discardPile = state.grubDecks[discardSide].discard;
 
   function cancelPick() {
@@ -203,6 +185,27 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
   }
 
   const canTagAlong = mayTagAlong(player);
+
+  const why = (key) => {
+    if (!canAct) return `It isn’t your turn. ${label} is playing.`;
+    if (!player.alive) return 'You’re out for now.';
+    if (player.pendingForcedRelocation) return 'First pick where you land, on the board.';
+    if (state.actionsRemainingThisTurn <= 0) return player.extraActionTokenAvailable ? 'You have no actions left. End your turn, or use your extra action.' : 'You have no actions left. End your turn.';
+    return cannotBecause(state, player, key)?.full ?? null;
+  };
+  // Only worth asking how much when there's more than one answer. For a
+  // chick there never is.
+  function eatOrHeal(type, most) {
+    if (most > 1) {
+      setAmount(1);
+      setPendingPick({ type, playerId: player.id });
+    } else {
+      setPendingPick(null);
+      dispatch({ type, playerId: player.id, amount: 1 });
+    }
+  }
+  const askingAmount = pendingPick?.type === 'eat' || pendingPick?.type === 'heal' ? pendingPick.type : null;
+  const mostNow = askingAmount === 'eat' ? mostToEat(player) : mostToHeal(player);
 
   // The 8 actions below are color-coded by where core_rules.md's action
   // table allows them — the tag text/ink tells you where you need to be
@@ -219,49 +222,24 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
         <span class="rail-location">📍 ${player.location}</span>
       </div>
 
-      ${!canAct && html`<div class="turn-status"><span class="ref-text">(waiting for ${label}'s device)</span></div>`}
+      ${!canAct && html`<div class="turn-status"><span class="ref-text">It's ${label}'s turn.</span></div>`}
 
-      ${pendingPick?.type === 'move' &&
-      html`<div class="pending-hint">Click a location on the board to Move. <button type="button" onClick=${cancelPick}>Cancel</button></div>`}
-      ${pendingPick?.type === 'eat' &&
+      ${askingAmount &&
       html`
         <div class="pending-hint">
-          How much food to eat (1 meal per food)?
-          <${AmountPicker} min=${1} max=${Math.max(1, Math.min(eatCap(player.stage), player.food))} value=${eatAmount} onChange=${setEatAmount} />
+          <span class="pending-hint-ask">${askingAmount === 'eat' ? 'Eat how much?' : 'Heal how many hearts?'}<i>1 food each</i></span>
+          <${AmountPicker} min=${1} max=${Math.max(1, mostNow)} value=${amount} onChange=${setAmount} />
           <button
             type="button"
-            disabled=${!canAct}
+            disabled=${!canAct || amount > mostNow}
             onClick=${() => {
-              dispatch({ type: 'eat', playerId: player.id, amount: eatAmount });
+              dispatch({ type: askingAmount, playerId: player.id, amount });
               setPendingPick(null);
             }}
           >
-            Confirm Eat
+            ${askingAmount === 'eat' ? `Eat ${amount}` : `Heal ${amount}`}
           </button>
-          <button type="button" onClick=${cancelPick}>Cancel</button>
-        </div>
-      `}
-      ${pendingPick?.type === 'heal' &&
-      html`
-        <div class="pending-hint">
-          How many hearts to heal (1 food per heart)?
-          <${AmountPicker}
-            min=${1}
-            max=${Math.max(1, Math.min(healCap(player.stage), player.food, player.maxHealth - player.health))}
-            value=${healAmount}
-            onChange=${setHealAmount}
-          />
-          <button
-            type="button"
-            disabled=${!canAct}
-            onClick=${() => {
-              dispatch({ type: 'heal', playerId: player.id, amount: healAmount });
-              setPendingPick(null);
-            }}
-          >
-            Confirm Heal
-          </button>
-          <button type="button" onClick=${cancelPick}>Cancel</button>
+          <button type="button" class="is-cancel" onClick=${cancelPick}>Cancel</button>
         </div>
       `}
       ${pickingCompanion &&
@@ -279,14 +257,9 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
           >
             Next: pick target
           </button>
-          <button type="button" onClick=${cancelPick}>Cancel</button>
+          <button type="button" class="is-cancel" onClick=${cancelPick}>Cancel</button>
         </div>
       `}
-      ${(pendingPick?.type === 'attack' || pendingPick?.type === 'attackWithCompanion') &&
-      pendingPick.step === 'target' &&
-      html`<div class="pending-hint">Click a Predator or Grub on the board to target. <button type="button" onClick=${cancelPick}>Cancel</button></div>`}
-      ${pendingPick?.type === 'cardTarget' &&
-      html`<div class="pending-hint">Click a Predator or Grub on the board to target the card. <button type="button" onClick=${cancelPick}>Cancel</button></div>`}
       ${pickingAttackStrength &&
       html`
         <div class="pending-hint">
@@ -338,76 +311,35 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
           >
             Confirm Attack
           </button>
-          <button type="button" onClick=${cancelPick}>Cancel</button>
+          <button type="button" class="is-cancel" onClick=${cancelPick}>Cancel</button>
         </div>
       `}
 
       <div class="actions-grid rail-tile-grid">
-        <${ActionTile}
-          meta=${ACTION_META.forage}
-          label="Forage"
-          disabled=${noActions}
-          onClick=${() => dispatch({ type: 'forage', playerId: player.id })}
-        />
-
-        <${ActionTile}
-          meta=${ACTION_META.eat}
-          label="Eat"
-          disabled=${noActions || eatCap(player.stage) < 1 || player.food < 1}
-          onClick=${() => {
-            setEatAmount(1);
-            setPendingPick({ type: 'eat', playerId: player.id });
-          }}
-        />
-
-        <${ActionTile}
-          meta=${ACTION_META.layEgg}
-          label="Lay Egg"
-          disabled=${noActions}
-          onClick=${() => dispatch({ type: 'layEgg', playerId: player.id })}
-        />
-
-        <${ActionTile}
-          meta=${ACTION_META.brood}
-          label="Brood"
-          disabled=${noActions || deadPlayers.length === 0}
-          onClick=${() => setPendingPick({ type: 'broodPick', playerId: player.id })}
-        />
-
-        <${ActionTile}
-          meta=${ACTION_META.heal}
-          label="Heal"
-          disabled=${noActions || healCap(player.stage) < 1 || player.food < 1 || player.health >= player.maxHealth}
-          onClick=${() => {
-            setHealAmount(1);
-            setPendingPick({ type: 'heal', playerId: player.id });
-          }}
-        />
-
-        <${ActionTile} meta=${ACTION_META.move} label="Move" disabled=${noActions} onClick=${() => setPendingPick({ type: 'move', playerId: player.id })} />
-
+        <${ActionTile} meta=${ACTION_META.forage} label="Forage" why=${why('forage')} onRefuse=${onRefuse} onClick=${() => dispatch({ type: 'forage', playerId: player.id })} />
+        <${ActionTile} meta=${ACTION_META.eat} label="Eat" why=${why('eat')} onRefuse=${onRefuse} onClick=${() => eatOrHeal('eat', mostToEat(player))} />
+        <${ActionTile} meta=${ACTION_META.layEgg} label="Lay Egg" why=${why('layEgg')} onRefuse=${onRefuse} onClick=${() => dispatch({ type: 'layEgg', playerId: player.id })} />
+        <${ActionTile} meta=${ACTION_META.brood} label="Brood" why=${why('brood')} onRefuse=${onRefuse} onClick=${() => setPendingPick({ type: 'broodPick', playerId: player.id })} />
+        <${ActionTile} meta=${ACTION_META.heal} label="Heal" why=${why('heal')} onRefuse=${onRefuse} onClick=${() => eatOrHeal('heal', mostToHeal(player))} />
+        <${ActionTile} meta=${ACTION_META.move} label="Move" why=${why('move')} onRefuse=${onRefuse} onClick=${() => setPendingPick({ type: 'move', playerId: player.id })} />
         <${ActionTile}
           meta=${ACTION_META.drawCard}
           label="Draw Card"
-          disabled=${noActions}
+          why=${why('drawCard')}
+          onRefuse=${onRefuse}
           onClick=${() =>
             hasForesight
               ? setPendingPick({ type: 'drawTwoKeepOne', playerId: player.id })
               : dispatch({ type: 'drawCard', playerId: player.id })}
         />
-
-        <${ActionTile}
-          meta=${ACTION_META.attack}
-          label="Attack"
-          disabled=${noActions}
-          onClick=${() => setPendingPick({ type: 'attack', step: 'target', playerId: player.id })}
-        />
-
+        <${ActionTile} meta=${ACTION_META.attack} label="Attack" why=${why('attack')} onRefuse=${onRefuse} onClick=${() => setPendingPick({ type: 'attack', step: 'target', playerId: player.id })} />
         ${abilities.some((a) => a.joinsAttackAsSecond) &&
         html`<${ActionTile}
           meta=${ACTION_META.attack}
           label="Attack w/ Companion"
-          disabled=${noActions || nearbyAlivePlayers.length === 0}
+          wide
+          why=${why('attack') ?? (nearbyAlivePlayers.length === 0 ? 'No one is here to bring along.' : null)}
+          onRefuse=${onRefuse}
           onClick=${() => setPendingPick({ type: 'attackWithCompanion', step: 'companion', playerId: player.id })}
         />`}
       </div>
@@ -433,7 +365,7 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
           >
             Confirm Brood
           </button>
-          <button type="button" onClick=${() => { setBroodTarget(''); cancelPick(); }}>Cancel</button>
+          <button type="button" class="is-cancel" onClick=${() => { setBroodTarget(''); cancelPick(); }}>Cancel</button>
         </div>
       `}
 
@@ -467,7 +399,7 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
 
           ${abilities.some((a) => a.canAdjustAnyRollForEggs) &&
           html`<div class="action-with-amount">
-            <select onChange=${(e) => setStrategemTarget(e.target.value)} value=${strategemTarget}>
+            <select onChange=${(e) => setStrategemTarget(e.target.value)} value=${strategemTarget || player.id}>
               <option value=${player.id}>Myself</option>
               ${otherAlivePlayers.map((p) => html`<option key=${p.id} value=${p.id}>${playerNames?.[p.id] ?? p.id}</option>`)}
             </select>
@@ -496,7 +428,7 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
 
           ${abilities.some((a) => a.canRerollAnyRollForEgg) &&
           html`<div class="action-with-amount">
-            <select onChange=${(e) => setDeusTarget(e.target.value)} value=${deusTarget}>
+            <select onChange=${(e) => setDeusTarget(e.target.value)} value=${deusTarget || player.id}>
               <option value=${player.id}>Myself</option>
               ${otherAlivePlayers.map((p) => html`<option key=${p.id} value=${p.id}>${playerNames?.[p.id] ?? p.id}</option>`)}
             </select>
@@ -521,22 +453,25 @@ export function ActionBar({ state, player, dispatch, onEndTurn, onUseExtraAction
           ${abilities.some((a) => a.freeMoveAnotherPlayerForEgg) &&
           !player.freeAbilityUsedThisTurn &&
           html`<div class="action-with-amount">
-            <select onChange=${(e) => setGuideTarget(e.target.value)} value=${guideTarget}>
-              <option value="">Move who…</option>
-              ${otherAlivePlayers.map((p) => html`<option key=${p.id} value=${p.id}>${playerNames?.[p.id] ?? p.id}</option>`)}
-            </select>
-            <select onChange=${(e) => setGuideDestination(e.target.value)} value=${guideDestination}>
-              <option value="">Destination…</option>
-              ${ALL_LOCATIONS.map((loc) => html`<option key=${loc} value=${loc}>${loc}</option>`)}
-            </select>
+            <${TargetChipRow}
+              candidates=${otherAlivePlayers.map((p) => ({ id: p.id, label: playerNames?.[p.id] ?? p.id }))}
+              selected=${guideTarget}
+              onSelect=${setGuideTarget}
+              emptyLabel="No one to move"
+            />
             <button
               type="button"
               class="rail-action-btn"
-              disabled=${player.eggs < 1 || !guideTarget || !guideDestination}
+              disabled=${player.eggs < 1 || !guideTarget}
               onClick=${() => {
-                dispatch({ type: 'useWildernessGuide', playerId: player.id, targetPlayerId: guideTarget, destination: guideDestination });
+                setPendingPick({
+                  type: 'place',
+                  title: `Where does ${playerNames?.[guideTarget] ?? guideTarget} go?`,
+                  sub: 'Click a place. It costs 1 egg.',
+                  moverId: guideTarget,
+                  action: { type: 'useWildernessGuide', playerId: player.id, targetPlayerId: guideTarget },
+                });
                 setGuideTarget('');
-                setGuideDestination('');
               }}
             >
               <span class="rail-action-icon">🧭</span>

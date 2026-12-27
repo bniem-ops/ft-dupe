@@ -8,26 +8,6 @@
     height: 100vh;
     height: 100dvh; /* what's left once the browser's own bars are drawn */
   }
-
-  /* A message shouldn't push End turn off the bottom. */
-  .game > .error-banner {
-    position: fixed;
-    top: 64px;
-    left: 0;
-    right: 0;
-    z-index: 48;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    font-size: 15px;
-  }
-
-  /* Tapping it anywhere puts it away. */
-  .game > .error-banner::after {
-    content: '✕';
-  }
 }
 
 .mp,

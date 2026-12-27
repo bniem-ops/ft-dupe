@@ -1,12 +1,13 @@
 // "Where to?" on a phone: the map with a pin on each place, both Grubs, and
 // a row for each place saying who is there and what can be done there.
 import { html } from 'htm/preact';
-import { OUTSIDE_LOCATIONS, activeWeatherEffect, activeWeatherName } from '../engine.js';
-import { isSheltered } from '../dayEnd.js';
+import { OUTSIDE_LOCATIONS } from '../engine.js';
+import { shutBy } from '../rules.js';
+import { faceUpGrub } from '../targets.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { grubImagePath } from '../grubArt.js';
 import { BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardImageForDifficulty } from './board.js';
-import { Icon, Art, Screen, faceUpGrub } from './mobileParts.js';
+import { Icon, Art, Screen } from './mobileParts.js';
 
 export const ALL_LOCATIONS = ['Coop', ...OUTSIDE_LOCATIONS];
 
@@ -15,13 +16,6 @@ function whoIsThere(state, place, player, playerNames) {
   const names = state.players.filter((p) => p.alive && p.id !== player.id && p.location === place).map((p) => playerNames?.[p.id] ?? p.id);
   const foe = !predator ? null : !predator.revealed ? 'The boss, face down' : predator.defeated ? `Safe, ${predator.name} is beaten` : `${predator.name} ${predator.health}/${predator.maxHealth}`;
   return { predator, text: [foe, ...names].filter(Boolean).join(', ') || 'Nobody' };
-}
-
-// The weather keeping this player from going there, or null (actions.ts).
-function shutBy(state, player, place) {
-  const weather = activeWeatherEffect(state, player.id);
-  const shut = weather?.blocksMoveToLocation === place || (weather?.forcesCoopLockdown && place !== 'Coop');
-  return shut && !isSheltered(state, player, player.id) ? activeWeatherName(state, player.id) : null;
 }
 
 function Pin({ place, predator }) {

@@ -2,7 +2,8 @@ import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
 import { findPredator, loadGrubCards, maxAttackStrengthFor, attackCostFor, parseIntField } from '../engine.js';
 import { monogram } from '../cardVisuals.js';
-import { Hearts } from './playerPanel.js';
+import { grubTruce } from '../rules.js';
+import { biteOn, readTarget, startingStrength } from '../targets.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { grubImagePath } from '../grubArt.js';
 
@@ -32,17 +33,27 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
   const health = isPredator ? (predator?.health ?? 0) : (deckSide?.faceUp?.currentHealth ?? 0);
   const maxHealth = isPredator ? (predator?.maxHealth ?? 0) : parseIntField(grubCard?.health ?? null, 0);
 
+  const target = readTarget(state, targetType, targetId);
   const { baseCap, maxAttackStrength } = committing ? maxAttackStrengthFor(state, pendingPick.playerId) : { baseCap: 0, maxAttackStrength: 0 };
   const minAttackStrength = health <= 0 ? 0 : 1;
-  const [attackStrength, setAttackStrength] = useState(Math.max(minAttackStrength, Math.min(baseCap, maxAttackStrength)));
+  const [attackStrength, setAttackStrength] = useState(() => (committing && target ? startingStrength(state, pendingPick.playerId, target) : 0));
   if (!found) return null;
 
   const predatorData = isPredator ? findPredator(predator.name) : null;
   const stageData = isPredator ? predatorData.stages.find((s) => s.stage === predator.stage) : null;
-  const damageTaken = Math.max(0, maxHealth - health);
   const player = committing ? state.players.find((p) => p.id === pendingPick.playerId) : null;
   const canAct = committing && (myPlayerId == null || myPlayerId === pendingPick.playerId);
   const cost = committing ? attackCostFor(state, pendingPick.playerId, attackStrength) : 0;
+  const losing = committing ? Math.min(attackStrength, health) : 0;
+  const bite = committing && isPredator ? biteOn(player, target) : 0;
+  const truce = committing && !isPredator ? grubTruce(state, player) : null;
+  const share = (n) => ({ width: `${maxHealth > 0 ? (n / maxHealth) * 100 : 0}%` });
+  // Nothing here to press that would only be refused.
+  const stopped = truce
+    ? `No fighting Grubs while ${truce} lasts.`
+    : committing && (cost > player.food || attackStrength > maxAttackStrength)
+      ? `You need food to attack, and you have ${player.food}.`
+      : null;
 
   const name = isPredator ? predator.name : (grubCard.name ?? 'Unnamed Grub');
   const subtitle = isPredator ? `${predatorData.species ?? ''} · ${predator.location}` : targetId === 'inside' ? 'Inside Grub' : 'Outside Grub';
@@ -98,14 +109,15 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
 
             <div class="dossier-health-card">
               <div class="dossier-label">HEALTH REMAINING</div>
-              <div class="dossier-health-row">
-                <span class="dossier-health-number">${health}</span>
-                <${Hearts} health=${health} maxHealth=${maxHealth} />
+              <div class="dossier-health-number">${health} of ${maxHealth}</div>
+              <div class="dossier-health-bar">
+                <span class="is-left" style=${share(health - losing)}></span>
+                <span class="is-losing" style=${share(losing)}></span>
               </div>
-              ${damageTaken > 0 && html`<div class="dossier-flavor">${damageTaken} damage already taken this season.</div>`}
             </div>
 
             ${isPredator &&
+            !committing &&
             html`
               <div class="dossier-stat-row">
                 <div class="dossier-stat">
@@ -118,12 +130,12 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
 
           <div class="dossier-detail-col">
             ${isPredator &&
+            !committing &&
             html`
               <div class="dossier-section">
                 <span class="dossier-section-title">RETURN ATTACK</span>
                 <div class="dossier-flavor-text">
-                  Striking ${name} and failing to defeat it triggers its return attack of ${stageData?.returnAttack ?? '?'} to the attacking
-                  bird.
+                  Whoever attacks ${name} takes ${stageData?.returnAttack ?? '?'} damage back, even if they beat it.
                 </div>
               </div>
               <div class="dossier-divider"></div>
@@ -147,25 +159,31 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
             html`
               <div class="dossier-divider"></div>
               <div class="dossier-section">
-                <div class="dossier-strength-heading">
-                  <span class="dossier-section-title">ATTACK STRENGTH</span>
-                  <span class="dossier-flavor">${player?.chickenName ?? ''} · costs food per point spent</span>
-                </div>
+                <span class="dossier-section-title">${health <= 0 ? 'NOTHING TO FIGHT, JUST TAKE IT' : 'ATTACK STRENGTH'}</span>
                 <div class="dossier-strength-row">
-                  ${Array.from({ length: Math.max(0, maxAttackStrength - minAttackStrength + 1) }, (_, i) => minAttackStrength + i).map(
-                    (n) => html`
+                  ${Array.from({ length: Math.max(0, maxAttackStrength - minAttackStrength + 1) }, (_, i) => minAttackStrength + i).map((n) => {
+                    const price = attackCostFor(state, pendingPick.playerId, n);
+                    return html`
                       <button
                         key=${n}
                         type="button"
                         class=${`dossier-strength-box ${n === attackStrength ? 'selected' : ''} ${n > baseCap ? 'free' : ''}`}
+                        aria-pressed=${n === attackStrength}
+                        disabled=${price > player.food}
                         onClick=${() => setAttackStrength(n)}
                       >
                         <span class="dossier-strength-number">${n}</span>
-                        ${n > baseCap && html`<span class="dossier-strength-tag">FREE</span>`}
+                        <span class="dossier-strength-tag">${n > baseCap ? 'free point' : price === 0 ? 'free' : `costs ${price} food`}</span>
                       </button>
-                    `,
-                  )}
+                    `;
+                  })}
                 </div>
+                ${health > 0 &&
+                html`<div class="dossier-outcome">
+                  <span>${attackStrength >= health ? html`<b>Enough to beat it</b>` : html`It loses <b>${losing} health</b>`}</span>
+                  ${isPredator &&
+                  html`<span>${bite === 0 ? 'You dodge its return attack' : html`You lose <b>${bite === 1 ? '1 heart' : `${bite} hearts`}</b>${bite >= player.health ? '. That would finish you!' : ', even if you beat it'}`}</span>`}
+                </div>`}
               </div>
             `}
           </div>
@@ -174,11 +192,11 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
         <div class="dossier-footer">
           ${committing
             ? html`
-                <span class="dossier-footer-note">Nothing is spent until you confirm.</span>
+                <span class="dossier-footer-note">${stopped ?? 'Nothing is spent until you confirm.'}</span>
                 <div class="dossier-spacer"></div>
                 <button type="button" class="dossier-btn-secondary" onClick=${chooseAnotherTarget}>Choose another target</button>
-                <button type="button" class="dossier-btn-confirm" disabled=${!canAct} onClick=${confirmAttack}>
-                  ATTACK FOR ${attackStrength} (${cost} food)
+                <button type="button" class="dossier-btn-confirm" disabled=${!canAct || !!stopped} onClick=${confirmAttack}>
+                  ${health <= 0 ? 'TAKE IT' : `ATTACK FOR ${attackStrength} (${cost} food)`}
                 </button>
               `
             : html`
