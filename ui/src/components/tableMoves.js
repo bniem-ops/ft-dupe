@@ -17,6 +17,7 @@ import { dieCaption, pendingGains, productionResult } from '../smallMoves.js';
 import { grubImagePath } from '../grubArt.js';
 import { useMotion } from './opening.js';
 import { RollingDie } from './combatScene.js';
+import { iconMarkup } from './icons.js';
 
 // Milliseconds at normal speed.
 const DIE_TUMBLE = 850;
@@ -166,10 +167,12 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
     });
   }
 
-  function pop(el, text, tone, when) {
+  // `icon` is a name from icons.js, shown after the text.
+  function pop(el, text, tone, when, icon) {
     const spot = middle(el);
     const label = piece(`is-pop is-${tone}`);
     label.textContent = text;
+    if (icon) label.insertAdjacentHTML('beforeend', iconMarkup(icon));
     layer.append(label);
     tidyUp.push(() => label.remove());
     const y = Math.max(30, spot.y - 14);
@@ -291,13 +294,13 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
         leaves += 260;
       }
       const isEgg = what === 'eggs';
-      const icon = { eggs: '🥚', food: '🌾', meals: '🍽' }[what];
+      const icon = { eggs: 'egg', food: 'food', meals: 'meal' }[what];
       const done = toss(amount, isEgg ? eggPiece : grainPiece, fromEl, toEl, leaves, {
         sound: isEgg ? 'egg' : 'grain',
         spin: isEgg ? 40 : 300,
         landed: (share) => deliver(playerId, what, share),
       });
-      pop(toEl, `+${amount} ${icon}`, 'good', done);
+      pop(toEl, `+${amount}`, 'good', done, icon);
     },
 
     spend({ playerId, what, amount, to, buys, heals }, start) {
@@ -313,12 +316,12 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
         const market = find('board');
         const there = toss(amount, make, fromEl, market, start, { sound: 'egg', spin: 40 });
         const back = toss(buys, grainPiece, market, toEl, there + 80, { sound: 'grain', spin: 300, landed: (share) => deliver(playerId, 'food', share) });
-        pop(toEl, `+${buys} 🌾`, 'good', back);
+        pop(toEl, `+${buys}`, 'good', back, 'food');
         return;
       }
       const done = fromEl === toEl ? start + 420 : toss(amount, make, fromEl, toEl, start, { sound: to === 'bonusDeck' ? 'egg' : 'peck', spin: 200, height: 40 });
       if (heals) MOVES.health({ playerId, amount: heals }, done);
-      else if (to === 'meals') pop(toEl, `+${amount} 🍽`, 'good', done);
+      else if (to === 'meals') pop(toEl, `+${amount}`, 'good', done, 'meal');
     },
 
     health({ playerId, amount }, start) {
@@ -331,7 +334,7 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
       });
       if (good) bump(el, start);
       else shake(el, start);
-      pop(el, `${good ? '+' : '−'}${Math.abs(amount)} ❤`, good ? 'good' : 'bad', start);
+      pop(el, `${good ? '+' : '−'}${Math.abs(amount)}`, good ? 'good' : 'bad', start, 'heart');
     },
 
     hurt({ spot, amount }, start) {

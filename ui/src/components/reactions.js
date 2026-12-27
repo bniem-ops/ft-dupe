@@ -10,6 +10,8 @@ import { chickenImagePath } from '../chickenArt.js';
 import { monogram } from '../cardVisuals.js';
 import { playerColor } from './board.js';
 import { useMotion } from './opening.js';
+import { Icon } from './icons.js';
+import { ReactionEgg } from './reactionEgg.js';
 
 const BUBBLE_MS = 3200;
 const MOST_BUBBLES = 6;
@@ -74,7 +76,7 @@ export function ReactionRow({ reactions, floating = false, onSent }) {
               onSent?.();
             }}
           >
-            ${r.icon}
+            <${ReactionEgg} name=${r.key} />
           </button>
         `,
       )}
@@ -98,8 +100,8 @@ export function ReactButton({ reactions }) {
   }, [open]);
   return html`
     <div class="react-button" ref=${rootRef}>
-      <button type="button" class="react-toggle" title="React" aria-expanded=${open} onClick=${() => setOpen((v) => !v)}>
-        <span aria-hidden="true">👏</span><span class="react-toggle-word">React</span>
+      <button type="button" class="react-toggle" title="React" aria-label="React" aria-expanded=${open} onClick=${() => setOpen((v) => !v)}>
+        <${Icon} name="react" size=${18} /><span class="react-toggle-word">React</span>
       </button>
       ${open && html`<${ReactionRow} reactions=${reactions} onSent=${() => setOpen(false)} />`}
     </div>
@@ -113,7 +115,7 @@ export function ReactionBubbles({ bubbles, state, playerNames, low }) {
       ${bubbles.map((b) => {
         const player = state.players.find((p) => p.id === b.playerId);
         if (!player) return null;
-        const { icon, text } = findReaction(b.key);
+        const { text } = findReaction(b.key);
         const name = playerNames[b.playerId] ?? b.playerId;
         return html`
           <div key=${b.id} class="reaction-bubble" style=${{ '--lane': b.lane, '--life': `${BUBBLE_MS}ms`, '--seat': playerColor(state, b.playerId) }}>
@@ -122,7 +124,7 @@ export function ReactionBubbles({ bubbles, state, playerNames, low }) {
               <img src=${chickenImagePath(player.chickenName, player.stage)} alt="" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />
             </span>
             <span class="reaction-words"><b>${name}</b>${text}</span>
-            <span class="reaction-icon" aria-hidden="true">${icon}</span>
+            <span class="reaction-icon"><${ReactionEgg} name=${b.key} size=${40} /></span>
           </div>
         `;
       })}

@@ -5,7 +5,7 @@ import { useState } from 'preact/hooks';
 import { useShownPlayer } from '../shownCounts.js';
 import { currentPlayerId } from '../turnCue.js';
 import { playerColor } from './board.js';
-import { Icon } from './mobileParts.js';
+import { Icon } from './icons.js';
 import { EffectsControls } from './effectsControls.js';
 import { Teammate } from './playerPanel.js';
 
@@ -30,8 +30,8 @@ function Seat({ player, name, color, note, isTurn, mine, isOpen, onClick }) {
         <span class="seat-name"><b>${name}</b> <i>${note}</i></span>
         <span class="seat-counts">
           <span data-spot=${spot('hearts')} aria-label="Hearts"><${Icon} name="heart" size=${13} color="#d8574c" />${shown.health}/${player.maxHealth}</span>
-          <span data-spot=${spot('food')} aria-label="Food">🌾 ${shown.food}</span>
-          <span data-spot=${spot('eggs')} aria-label="Eggs">🥚 ${shown.eggs}</span>
+          <span data-spot=${spot('food')} aria-label="Food"><${Icon} name="food" size=${14} color="var(--gs-ochre)" />${shown.food}</span>
+          <span data-spot=${spot('eggs')} aria-label="Eggs"><${Icon} name="egg" size=${14} />${shown.eggs}</span>
         </span>
       </span>
     </button>
@@ -54,7 +54,7 @@ export function TopBar({ state, myPlayerId, playerNames, reactButton, tableView,
 
   return html`
     <div class="gs-topbar">
-      <span class="gs-title">FLOCK TOGETHER</span>
+      <span class="gs-title">Flock Together</span>
       <div class="gs-when">
         <span class="gs-when-words"><b class=${`is-${state.season.toLowerCase()}`}>${state.season}</b>Day ${state.day} · Phase ${state.phase}</span>
         <span class="gs-days" aria-hidden="true">${DAYS.map((d) => html`<span key=${d} class=${d === state.day ? 'is-today' : ''}>${d}</span>`)}</span>
@@ -81,9 +81,9 @@ export function TopBar({ state, myPlayerId, playerNames, reactButton, tableView,
       <div class="gs-buttons">
         ${reactButton}
         <${EffectsControls} />
-        <button type="button" class="howto-icon-btn" title="How to Play" onClick=${onHowToPlay}>?</button>
+        <button type="button" class="howto-icon-btn" title="How to Play" aria-label="How to Play" onClick=${onHowToPlay}><${Icon} name="help" size=${18} /></button>
         <button type="button" class="table-view-toggle" aria-pressed=${tableView} title=${tableView ? 'Show the left side again' : 'Show only the board'} onClick=${onTableView}>
-          ⤢<span> ${tableView ? 'Exit table view' : 'Table view'}</span>
+          <${Icon} name="expand" size=${16} /><span>${tableView ? 'Exit table view' : 'Table view'}</span>
         </button>
         <button type="button" class="table-view-toggle" onClick=${onEndGame}>End game</button>
       </div>

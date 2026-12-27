@@ -1,4 +1,5 @@
 import { html } from 'htm/preact';
+import { Icon } from './icons.js';
 import { findPredator, loadGrubCards, OUTSIDE_LOCATIONS } from '../engine.js';
 import { monogram } from '../cardVisuals.js';
 import { reachesAllGrubs, sideOf } from '../rules.js';
@@ -10,7 +11,7 @@ import { cleanEffectText } from '../combatSteps.js';
 // Muted painted steps (docs/design-handoff: painterly, 5c) — off the old
 // saturated web hues, extended from the handoff's 4 to the full 6-player
 // roster with two more tones in the same desaturated-jewel-tone family.
-export const PLAYER_COLORS = ['#a8332a', '#2a6b91', '#3f7a48', '#6a4a6e', '#b8823f', '#4a7a6e'];
+export const PLAYER_COLORS = ['#a8332a', '#2a6b91', '#3a7244', '#6a4a6e', '#b8823f', '#4a7a6e'];
 
 // Percentage anchors on the board art (native ~1155x912, same layout across
 // all three difficulty-tier scans below). Pulled directly from the design
@@ -184,7 +185,7 @@ function PredatorCard({ predator, clickable, onSelect }) {
   if (!predator.revealed) {
     return html`
       <div class="card-plate kind-predator hidden">
-        <div class="card-plate-header"><span>PREDATOR</span></div>
+        <div class="card-plate-header"><span>Predator</span></div>
         <div class="card-plate-art"><span class="monogram">?</span></div>
         <div class="card-plate-body"><div class="ref-text">Face-down Boss</div></div>
       </div>
@@ -198,8 +199,8 @@ function PredatorCard({ predator, clickable, onSelect }) {
       onClick=${clickable ? onSelect : undefined}
     >
       <div class="card-plate-header">
-        <span>STAGE ${predator.stage}</span>
-        <span class="card-plate-hp">♥ ${predator.health}/${predator.maxHealth}</span>
+        <span>Stage ${predator.stage}</span>
+        <span class="card-plate-hp"><${Icon} name="heart" size=${12} /> ${predator.health}/${predator.maxHealth}</span>
       </div>
       <div class="card-plate-art">
         <span class="monogram">${monogram(predator.name)}</span>
@@ -212,7 +213,7 @@ function PredatorCard({ predator, clickable, onSelect }) {
         />`}
       </div>
       <div class="card-plate-body">
-        <div class="card-plate-name">${predator.isBoss ? '👑 ' : ''}${predator.name}</div>
+        <div class="card-plate-name">${predator.isBoss && html`<${Icon} name="crown" size=${15} /> `}${predator.name}</div>
         <div class="health-bar"><div class="health-fill" style=${{ width: `${(predator.health / predator.maxHealth) * 100}%` }}></div></div>
         ${predator.defeated
           ? html`<div class="ref-text loot">Defeated</div>`
@@ -251,7 +252,7 @@ function LocationBanner({ name, anchor, hereLocation }) {
   return html`
     <div class="loc-banner" style=${anchorStyle(anchor)}>
       <span>${name}</span>
-      ${hereLocation === name && html`<span class="here-badge">YOU ARE HERE</span>`}
+      ${hereLocation === name && html`<span class="here-badge">You are here</span>`}
     </div>
   `;
 }
@@ -365,7 +366,7 @@ function GrubDeckBadge({ side, deckSide, state, dispatch, pendingPick, setPendin
   return html`
     <div class=${`card-plate kind-grub ${clickable ? 'clickable' : ''} ${outOfReach ? 'is-out-of-reach' : ''}`} onClick=${clickable ? select : undefined}>
       <div class="card-plate-header">
-        <span>${side === 'inside' ? 'INSIDE GRUB' : 'OUTSIDE GRUB'}</span>
+        <span>${side === 'inside' ? 'Inside Grub' : 'Outside Grub'}</span>
         ${card && html`<span>${deckSide.faceUp.currentHealth}/${card.health}</span>`}
       </div>
       <div class="card-plate-art">
@@ -455,19 +456,19 @@ export function Board({ state, dispatch, pendingPick, setPendingPick, ask, place
 
       <div class="board-slot" data-spot="bonusDeck" style=${slotStyle('bonusDeck')}>
         <div class="card-plate kind-bonus">
-          <div class="card-plate-header"><span>BONUS</span></div>
+          <div class="card-plate-header"><span>Bonus</span></div>
           <div class="card-plate-art"><span class="monogram">${state.bonusDeck.drawPile.length}</span></div>
         </div>
       </div>
       <div class="board-slot" data-spot="bonusDiscard" style=${slotStyle('bonusDiscard')} title="Bonus discard pile">
         <div class="card-plate kind-empty">
-          <span class="card-plate-pile">DISCARD</span>
+          <span class="card-plate-pile">Discard</span>
           <span class="card-plate-count">${state.bonusDeck.discard.length}</span>
         </div>
       </div>
       <div class="board-slot" data-spot="grubDiscard" style=${slotStyle('grubDiscard')} title="Grub discard pile">
         <div class="card-plate kind-empty kind-grub-empty">
-          <span class="card-plate-pile">GRUBS</span>
+          <span class="card-plate-pile">Grubs</span>
           <span class="card-plate-count">${grubDiscardCount}</span>
         </div>
       </div>

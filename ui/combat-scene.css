@@ -15,7 +15,7 @@
   min-width: 34px;
   height: 30px;
   padding: 0 9px;
-  border-radius: 3px;
+  border-radius: var(--r-card);
   background: rgba(240, 227, 196, 0.1);
   border: 1px solid rgba(240, 227, 196, 0.25);
   color: var(--gs-parchment);
@@ -73,7 +73,6 @@
 .cs-place {
   flex: 1;
   font: 400 13px var(--font-display);
-  letter-spacing: 0.04em;
 }
 
 .cs-stage {
@@ -133,7 +132,7 @@
 
 .cs-plate {
   padding: 7px 10px;
-  background: var(--gs-blood);
+  background: var(--gs-predator);
   color: #f4ecd6;
 }
 
@@ -191,44 +190,6 @@
 .cs-versus {
   font: 400 24px var(--font-display);
   text-shadow: 0 2px 8px #000;
-}
-
-.cs-die {
-  position: relative;
-  display: grid;
-  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  width: 76px;
-  height: 76px;
-  padding: 11px;
-  border-radius: 14px;
-  background: linear-gradient(145deg, #fffaf0, #e4d5b4);
-  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.55), inset 0 -4px 0 rgba(74, 61, 45, 0.2);
-}
-
-.cs-pip {
-  width: 13px;
-  height: 13px;
-  margin: auto;
-  border-radius: 50%;
-  background: #3b2c20;
-}
-
-.cs-die-chicken {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 42px;
-  line-height: 1;
-}
-
-.cs-die-six {
-  position: absolute;
-  right: 7px;
-  bottom: 4px;
-  font: 700 13px var(--font-ui);
-  color: #3b2c20;
 }
 
 .cs-die.is-tumbling {

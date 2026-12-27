@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
 import { buildCombatSteps } from '../combatSteps.js';
 import { useEffects, playSound } from '../effects.js';
 import { EffectsControls } from './effectsControls.js';
+import { Die } from './die.js';
 import { Hearts } from './playerPanel.js';
 import { BOARD_ANCHORS, LOCATION_ANCHOR_KEY, boardImageForDifficulty, playerColor } from './board.js';
 import { chickenImagePath } from '../chickenArt.js';
@@ -14,20 +15,6 @@ import { preload } from '../preload.js';
 const MAX_HEARTS = 8; // past this a row of hearts stops being countable
 const ART_WAIT_MS = 900;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// Which of the nine grid cells hold a pip. The game's own dice print a
-// chicken in place of the 6.
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8] };
-
-function Die({ value, landed, triggered }) {
-  return html`
-    <div class=${`cs-die ${landed ? 'is-landed' : 'is-tumbling'} ${landed && triggered ? 'is-triggered' : ''}`}>
-      ${value === 6
-        ? html`<span class="cs-die-chicken">🐔</span><span class="cs-die-six">6</span>`
-        : Array.from({ length: 9 }, (_, i) => html`<span key=${i} class=${PIPS[value].includes(i) ? 'cs-pip' : ''}></span>`)}
-    </div>
-  `;
-}
 
 // Flicks through faces, slowing down, and only settles on the real result
 // when the die lands.
@@ -45,7 +32,7 @@ export function RollingDie({ roll, triggered, landed, factor }) {
     timer = setTimeout(flick, gap);
     return () => clearTimeout(timer);
   }, [landed]);
-  return html`<${Die} value=${landed ? roll : face} landed=${landed} triggered=${triggered} />`;
+  return html`<${Die} class=${`cs-die ${landed ? 'is-landed' : 'is-tumbling'} ${landed && triggered ? 'is-triggered' : ''}`} value=${landed ? roll : face} />`;
 }
 
 function Fighter({ side, name, detail, art, color, health, maxHealth, motion, pop }) {

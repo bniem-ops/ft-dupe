@@ -104,7 +104,7 @@ PREDATOR: Owl Coopone (Owl)
 ==================================================
 STAGE 1
   Health Multiplier: x2
-  Predator Effect: During Nighttime weather, Preadtor has +2 health and +1 attack. Cannot use Bonus or Grub Cards to dodge Predator attacks
+  Predator Effect: During Nighttime weather, Predator has +2 health and +1 attack. Cannot use Bonus or Grub Cards to dodge Predator attacks
   Return Attack (claws): 2
 
 STAGE 2
@@ -114,7 +114,7 @@ STAGE 2
 
 STAGE 3
   Health Multiplier: x4
-  Predator Effect: During Snow weather, Preadtor has +4 health. Cannot use Bonus or Grub Cards to dodge predator attacks.
+  Predator Effect: During Snow weather, Predator has +4 health. Cannot use Bonus or Grub Cards to dodge predator attacks.
   Return Attack (claws): 4
 
 LOOT DROP: Monocle - Never miss any attacks (permanent)

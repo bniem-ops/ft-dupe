@@ -1,4 +1,5 @@
 import { html } from 'htm/preact';
+import { Icon } from './icons.js';
 import { useState } from 'preact/hooks';
 import { findPredator, loadGrubCards, maxAttackStrengthFor, attackCostFor, parseIntField } from '../engine.js';
 import { monogram } from '../cardVisuals.js';
@@ -57,9 +58,9 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
 
   const name = isPredator ? predator.name : (grubCard.name ?? 'Unnamed Grub');
   const subtitle = isPredator ? `${predatorData.species ?? ''} · ${predator.location}` : targetId === 'inside' ? 'Inside Grub' : 'Outside Grub';
-  const effectSectionTitle = isPredator ? `PREDATOR EFFECT · STAGE ${predator.stage}` : 'DEFEND EFFECT';
+  const effectSectionTitle = isPredator ? `Predator effect, stage ${predator.stage}` : 'Defend effect';
   const effectText = (isPredator ? stageData?.effect : grubCard.effect) || 'No special effect.';
-  const rewardSectionTitle = isPredator ? 'LOOT DROP' : 'REWARD';
+  const rewardSectionTitle = isPredator ? 'Loot Drop' : 'Reward';
   const rewardText = (isPredator ? predatorData.lootDrop : grubCard.reward) ?? '—';
 
   function chooseAnotherTarget() {
@@ -75,11 +76,11 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
     <div class="dossier-backdrop" onClick=${(e) => e.target === e.currentTarget && onClose()}>
       <div class=${`dossier-panel kind-${targetType}`}>
         <div class="dossier-header">
-          <span class="dossier-eyebrow">${isPredator ? 'PREDATOR' : 'GRUB'}</span>
+          <span class="dossier-eyebrow">${isPredator ? 'Predator' : 'Grub'}</span>
           <span class="dossier-title">${name}</span>
           <span class="dossier-subtitle">${subtitle}</span>
           <div class="dossier-spacer"></div>
-          <button type="button" class="dossier-close" onClick=${onClose}>✕</button>
+          <button type="button" class="dossier-close" aria-label="Close" onClick=${onClose}><${Icon} name="close" size=${16} /></button>
         </div>
 
         <div class="dossier-body">
@@ -108,7 +109,7 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
             </div>
 
             <div class="dossier-health-card">
-              <div class="dossier-label">HEALTH REMAINING</div>
+              <div class="dossier-label">Health remaining</div>
               <div class="dossier-health-number">${health} of ${maxHealth}</div>
               <div class="dossier-health-bar">
                 <span class="is-left" style=${share(health - losing)}></span>
@@ -121,7 +122,7 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
             html`
               <div class="dossier-stat-row">
                 <div class="dossier-stat">
-                  <div class="dossier-label">RETURN</div>
+                  <div class="dossier-label">Return</div>
                   <div class="dossier-stat-value">${stageData?.returnAttack ?? '?'}</div>
                 </div>
               </div>
@@ -133,7 +134,7 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
             !committing &&
             html`
               <div class="dossier-section">
-                <span class="dossier-section-title">RETURN ATTACK</span>
+                <span class="dossier-section-title">Return attack</span>
                 <div class="dossier-flavor-text">
                   Whoever attacks ${name} takes ${stageData?.returnAttack ?? '?'} damage back, even if they beat it.
                 </div>
@@ -159,7 +160,7 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
             html`
               <div class="dossier-divider"></div>
               <div class="dossier-section">
-                <span class="dossier-section-title">${health <= 0 ? 'NOTHING TO FIGHT, JUST TAKE IT' : 'ATTACK STRENGTH'}</span>
+                <span class="dossier-section-title">${health <= 0 ? 'Nothing to fight, just take it' : 'Attack strength'}</span>
                 <div class="dossier-strength-row">
                   ${Array.from({ length: Math.max(0, maxAttackStrength - minAttackStrength + 1) }, (_, i) => minAttackStrength + i).map((n) => {
                     const price = attackCostFor(state, pendingPick.playerId, n);
@@ -196,7 +197,7 @@ export function TargetDossier({ state, dispatch, pendingPick, setPendingPick, my
                 <div class="dossier-spacer"></div>
                 <button type="button" class="dossier-btn-secondary" onClick=${chooseAnotherTarget}>Choose another target</button>
                 <button type="button" class="dossier-btn-confirm" disabled=${!canAct || !!stopped} onClick=${confirmAttack}>
-                  ${health <= 0 ? 'TAKE IT' : `ATTACK FOR ${attackStrength} (${cost} food)`}
+                  ${health <= 0 ? 'Take it' : `Attack for ${attackStrength} (${cost} food)`}
                 </button>
               `
             : html`

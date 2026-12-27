@@ -53,7 +53,7 @@ function GrubChoiceCard({ side, deckSide, selected, onSelect, readOnly }) {
       onClick=${onSelect}
     >
       <div class="grub-choice-content">
-        <span class="gc-side">${side === 'inside' ? 'INSIDE' : 'OUTSIDE'}</span>
+        <span class="gc-side">${side === 'inside' ? 'Inside' : 'Outside'}</span>
         ${card && html`<span class="gc-hearts"><${Hearts} health=${health} maxHealth=${maxHealth} /></span>`}
         ${card
           ? html`
@@ -68,13 +68,13 @@ function GrubChoiceCard({ side, deckSide, selected, onSelect, readOnly }) {
                 />`}
               </div>
               <div class="gc-name">${card.name ?? 'Unnamed Grub'}</div>
-              <div class="grub-choice-label">DEFEND EFFECT</div>
+              <div class="grub-choice-label">Defend effect</div>
               <div class="grub-choice-text">${card.effect || 'No special effect.'}</div>
-              <div class="grub-choice-label">REWARD</div>
+              <div class="grub-choice-label">Reward</div>
               <div class="grub-choice-text">${card.reward ?? '—'}</div>
             `
           : html`<div class="grub-choice-empty">No face-up Grub here.</div>`}
-        ${selected && card && html`<div class="grub-choice-tag">DISCARDING THIS ONE</div>`}
+        ${selected && card && html`<div class="grub-choice-tag">Discarding this one</div>`}
       </div>
     </button>
   `;
@@ -106,27 +106,27 @@ function exchangeRowInfo(p, { state, myPlayerId, playerNames, pendingExchanges, 
 
   let tag, tagClass, yieldText, yieldActive;
   if (blocked) {
-    tag = 'CANNOT TRADE';
+    tag = 'Cannot trade';
     tagClass = 'cannot';
     yieldText = rainBlocked ? 'Pouring Rain — sitting out' : 'blocked';
     yieldActive = false;
   } else if (noEggs) {
-    tag = 'NOTHING TO TRADE';
+    tag = 'Nothing to trade';
     tagClass = 'nothing';
     yieldText = '—';
     yieldActive = false;
   } else if (!amountSet) {
-    tag = 'STILL DECIDING';
+    tag = 'Still deciding';
     tagClass = 'deciding';
     yieldText = amount > 0 ? `→ ${food} food` : 'no trade';
     yieldActive = amount > 0;
   } else if (amount === 0) {
-    tag = 'SET';
+    tag = 'Set';
     tagClass = 'set';
     yieldText = 'no trade';
     yieldActive = false;
   } else {
-    tag = 'SET';
+    tag = 'Set';
     tagClass = 'set';
     yieldText = `→ ${food} food`;
     yieldActive = true;
@@ -173,7 +173,7 @@ function EggExchangeRow({ info, onAmount, onDone }) {
         : html`<span class="egg-exchange-readonly">${amount}</span>`}
       <span class=${`egg-exchange-yield ${yieldActive ? 'active' : ''}`}>${yieldText}</span>
       ${unsaved && onDone
-        ? html`<button type="button" class="egg-exchange-tag egg-exchange-done" onClick=${() => onDone(amount)}>${amount > 0 ? 'DONE' : 'KEEP ALL'}</button>`
+        ? html`<button type="button" class="egg-exchange-tag egg-exchange-done" onClick=${() => onDone(amount)}>${amount > 0 ? 'Done' : 'Keep all'}</button>`
         : html`<span class=${`egg-exchange-tag ${tagClass}`}>${tag}</span>`}
     </div>
   `;
@@ -186,19 +186,19 @@ function computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges) {
     const alive = state.players.filter((p) => p.alive);
     const setCount = alive.filter((p) => pendingExchanges[p.id] !== undefined).length;
     return {
-      eyebrow: 'END OF DAY',
+      eyebrow: 'End of day',
       title: `Day ${state.day}`,
       subtitle: `${state.season} · Phase ${state.phase}`,
-      chip: exchangeApplies ? `${setCount} OF ${alive.length} SET` : null,
+      chip: exchangeApplies ? `${setCount} of ${alive.length} set` : null,
       rollover: false,
     };
   }
   if (dayEndReveal.seasonRolledOver) {
     return {
-      eyebrow: `${state.season.toUpperCase()} BEGINS`,
+      eyebrow: `${state.season} BEGINS`,
       title: `Day ${state.day}`,
       subtitle: `${state.season} · Phase ${state.phase}`,
-      chip: 'SEASON TURNS',
+      chip: 'Season turns',
       rollover: true,
     };
   }
@@ -206,7 +206,7 @@ function computeHeader(state, dayEndReveal, exchangeApplies, pendingExchanges) {
     eyebrow: `DAY ${state.day} BEGINS`,
     title: `Day ${state.day}`,
     subtitle: `${state.season} · Phase ${state.phase}`,
-    chip: isPhaseBoundaryDay(state.day, state.season) ? 'WEATHER DRAWN' : null,
+    chip: isPhaseBoundaryDay(state.day, state.season) ? 'Weather drawn' : null,
     rollover: false,
   };
 }
@@ -272,9 +272,9 @@ export function WeatherFace({ state }) {
       <span class="dayend-card-season-band" style=${`background:${SEASON_COLORS[season] ?? 'var(--gs-ochre)'}`}>${season.toUpperCase()} · PHASE ${state.phase}</span>
       <span class="dayend-card-body">
         <span class="dayend-card-name">${card?.name ?? 'Unknown'}</span>
-        <span class=${`dayend-card-valence ${positive ? 'boon' : 'hazard'}`}>${positive ? 'BOON' : 'HAZARD'}</span>
+        <span class=${`dayend-card-valence ${positive ? 'boon' : 'hazard'}`}>${positive ? 'Boon' : 'Hazard'}</span>
         <span class="dayend-card-effect">${card?.effect || 'No special effect.'}</span>
-        <span class="dayend-card-range">IN EFFECT FOR DAYS ${range}</span>
+        <span class="dayend-card-range">In effect for days ${range}</span>
       </span>
     </span>
   `;
@@ -287,7 +287,7 @@ export function WeatherCard({ state, flipped, onFlip }) {
         ? html`
             <span class="dayend-card-hatch"></span>
             <span class="dayend-card-back-text"
-              >${state.season.toUpperCase()}<br />WEATHER<br /><span class="dayend-card-qmark">?</span><br /><span class="dayend-card-prompt">TAP TO FLIP</span></span
+              >${state.season}<br />Weather<br /><span class="dayend-card-qmark">?</span><br /><span class="dayend-card-prompt">Tap to flip</span></span
             >
           `
         : html`<${WeatherFace} state=${state} />`}
@@ -422,7 +422,7 @@ export function TurnControls({
               <div class="dossier-stack-body">
                 <div class="dossier-section">
                   <div class="dayend-section-head">
-                    <span class="dossier-section-title">${exchangeApplies ? '1 · ' : ''}DISCARD A FACE-UP GRUB</span>
+                    <span class="dossier-section-title">${exchangeApplies ? '1 · ' : ''}Discard a face-up Grub</span>
                     <span class="dossier-flavor-text"
                       >One shared choice — ${isDecider ? 'you make' : `${lastPlayerName} makes`} it for the table.</span
                     >
@@ -450,14 +450,14 @@ export function TurnControls({
                   <div class="dossier-divider"></div>
                   <div class="dossier-section">
                     <div class="dayend-section-head">
-                      <span class="dossier-section-title">2 · EGG EXCHANGE</span>
+                      <span class="dossier-section-title">2 · Egg Exchange</span>
                       <span class="dossier-flavor-text">Everyone sets their own from their own device. ${lastPlayerName} confirms for the table.</span>
                     </div>
 
                     ${showCallout &&
                     html`
                       <div class=${`dayend-weather-callout ${outgoingWeatherEffect?.positive ? 'boon' : 'hazard'}`}>
-                        <span class="dayend-weather-chip">${(outgoingWeatherName ?? '').toUpperCase()} · ${outgoingWeatherEffect?.positive ? 'BOON' : 'HAZARD'}</span>
+                        <span class="dayend-weather-chip">${outgoingWeatherName ?? ''} · ${outgoingWeatherEffect?.positive ? 'Boon' : 'Hazard'}</span>
                         <span class="dossier-flavor-text">${calloutText}</span>
                       </div>
                     `}
@@ -472,7 +472,7 @@ export function TurnControls({
                   <div class="dossier-section dayend-weather-teaser">
                     <div class="dayend-weather-stub">?</div>
                     <div class="dayend-weather-teaser-text">
-                      <span class="dossier-section-title">3 · TOMORROW'S WEATHER</span>
+                      <span class="dossier-section-title">3 · Tomorrow's weather</span>
                       <span class="dossier-flavor-text"
                         >Still face down. It turns over the moment the day advances — ${outgoingWeatherName}'s grip on the flock ends with it.</span
                       >
@@ -484,7 +484,7 @@ export function TurnControls({
                 html`
                   <div class="dossier-divider"></div>
                   <div class="dossier-section">
-                    <span class="dossier-section-title">EGG EXCHANGE</span>
+                    <span class="dossier-section-title">Egg Exchange</span>
                     <div class="dossier-flavor-text">
                       Not a phase-boundary day, but Snow is active in the season's last phase — you can still Egg Exchange on any of your
                       turns from your own player panel, any day this phase.
@@ -510,7 +510,7 @@ export function TurnControls({
                   <${WeatherCard} state=${state} flipped=${flipped || !newCard} onFlip=${flipWeather} />
                 </div>
                 <div class="dayend-ledger-col">
-                  <span class="dossier-section-title">THE DAY TURNS OVER</span>
+                  <span class="dossier-section-title">The day turns over</span>
                   <span class="dossier-flavor-text dayend-ledger-intro">${revealIntroLine(dayEndReveal, newCard)}</span>
                   <div class="dayend-ledger">
                     ${buildLedgerLines(dayEndReveal, playerNames).map(

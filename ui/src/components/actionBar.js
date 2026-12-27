@@ -1,4 +1,5 @@
 import { html } from 'htm/preact';
+import { Icon } from './icons.js';
 import { useState } from 'preact/hooks';
 import {
   activeWeatherEffect,
@@ -18,14 +19,14 @@ import { cannotBecause, mostToEat, mostToHeal, sideOf } from '../rules.js';
 // OUT/IN/ANY respectively). Ink colors are exactly the handoff's, since
 // those aren't a rules question — only which location-word gets attached is.
 const ACTION_META = {
-  forage: { icon: '🌾', where: 'OUT', ink: 'var(--gs-ink-forage)' },
-  eat: { icon: '🍽', where: 'OUT', ink: 'var(--gs-ink-eat)' },
-  layEgg: { icon: '🥚', where: 'IN', ink: 'var(--gs-ink-layegg)' },
-  brood: { icon: '🪺', where: 'IN', ink: 'var(--gs-ink-brood)' },
-  heal: { icon: '❤️', where: 'IN', ink: 'var(--gs-ink-heal)' },
-  move: { icon: '👣', where: 'ANY', ink: 'var(--gs-ink-move)' },
-  drawCard: { icon: '🃏', where: 'ANY', ink: 'var(--gs-ink-draw)' },
-  attack: { icon: '⚔️', where: 'ANY', ink: 'var(--gs-ink-attack)' },
+  forage: { icon: 'forage', where: 'OUT', ink: 'var(--gs-ink-forage)' },
+  eat: { icon: 'eat', where: 'OUT', ink: 'var(--gs-ink-eat)' },
+  layEgg: { icon: 'layEgg', where: 'IN', ink: 'var(--gs-ink-layegg)' },
+  brood: { icon: 'brood', where: 'IN', ink: 'var(--gs-ink-brood)' },
+  heal: { icon: 'heal', where: 'IN', ink: 'var(--gs-ink-heal)' },
+  move: { icon: 'move', where: 'ANY', ink: 'var(--gs-ink-move)' },
+  drawCard: { icon: 'drawCard', where: 'ANY', ink: 'var(--gs-ink-draw)' },
+  attack: { icon: 'claws', where: 'ANY', ink: 'var(--gs-ink-attack)' },
 };
 
 // `why` is the reason it can't be used right now. The button stays
@@ -33,7 +34,7 @@ const ACTION_META = {
 function ActionTile({ meta, label, why, wide, onClick, onRefuse }) {
   return html`
     <button type="button" class=${`rail-action-btn ${wide ? 'is-wide' : ''}`} aria-disabled=${!!why} title=${why ?? undefined} onClick=${why ? () => onRefuse(why) : onClick}>
-      <span class="rail-action-icon">${meta.icon}</span>
+      <span class="rail-action-icon" style=${{ color: meta.ink }}><${Icon} name=${meta.icon} size=${18} /></span>
       <span class="rail-action-label">${label}</span>
       <span class="rail-action-tag" style=${{ color: meta.ink }}>${meta.where}</span>
     </button>
@@ -219,7 +220,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
           ${Array.from({ length: state.actionsRemainingThisTurn }, (_, i) => html`<span key=${i} class="actions-dot"></span>`)}
         </div>
         <span class="actions-left-text">${state.actionsRemainingThisTurn} left</span>
-        <span class="rail-location">📍 ${player.location}</span>
+        <span class="rail-location"><${Icon} name="pin" size=${15} />${player.location}</span>
       </div>
 
       ${!canAct && html`<div class="turn-status"><span class="ref-text">It's ${label}'s turn.</span></div>`}
@@ -379,21 +380,21 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
         <div style="display:flex;flex-direction:column;gap:6px">
           ${weatherAdjustmentAvailable &&
           html`<button type="button" class="rail-action-btn" onClick=${() => dispatch({ type: 'useWeatherActionAdjustment', playerId: player.id })}>
-            <span class="rail-action-icon">🌤</span>
+            <span class="rail-action-icon"><${Icon} name="sun" size=${18} /></span>
             <span>${weather.positive ? `Bonus Action (${weatherName})` : `Reduced Action (${weatherName})`}</span>
           </button>`}
           ${player.chickenName === 'Princess Layer' &&
           !player.extraActionTokenAvailable &&
           player.eggs >= 1 &&
           html`<button type="button" class="rail-action-btn" onClick=${() => dispatch({ type: 'refreshExtraActionToken', playerId: player.id })}>
-            <span class="rail-action-icon">🔥</span>
+            <span class="rail-action-icon"><${Icon} name="extra" size=${18} /></span>
             <span>Refresh Token (1 egg — Nobility)</span>
           </button>`}
           ${player.chickenName === 'Cumberbill Rockefeather' &&
           player.stage >= 2 &&
           player.location !== 'Coop' &&
           html`<button type="button" class="rail-action-btn" onClick=${() => dispatch({ type: 'freeMoveToCoop', playerId: player.id })}>
-            <span class="rail-action-icon">🏠</span>
+            <span class="rail-action-icon"><${Icon} name="coop" size=${18} /></span>
             <span>Move to Coop (free — Landlord)</span>
           </button>`}
 
@@ -421,7 +422,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
                   direction: Number(strategemDirection),
                 })}
             >
-              <span class="rail-action-icon">🥚</span>
+              <span class="rail-action-icon"><${Icon} name="egg" size=${18} /></span>
               <span>Use Strategem</span>
             </button>
           </div>`}
@@ -438,7 +439,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
               disabled=${player.eggs < 1}
               onClick=${() => dispatch({ type: 'useDeusEggsMachina', playerId: player.id, targetPlayerId: deusTarget || player.id })}
             >
-              <span class="rail-action-icon">🎲</span>
+              <span class="rail-action-icon"><${Icon} name="die" size=${18} /></span>
               <span>Deus Eggs Machina (1 egg, reroll)</span>
             </button>
           </div>`}
@@ -446,7 +447,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
           ${abilities.some((a) => a.freeWeatherRedrawRoll) &&
           !player.freeAbilityUsedThisTurn &&
           html`<button type="button" class="rail-action-btn" onClick=${() => dispatch({ type: 'useWhereverAnyWeather', playerId: player.id })}>
-            <span class="rail-action-icon">🌦</span>
+            <span class="rail-action-icon"><${Icon} name="cloud" size=${18} /></span>
             <span>Roll for New Weather (free, once/turn)</span>
           </button>`}
 
@@ -474,7 +475,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
                 setGuideTarget('');
               }}
             >
-              <span class="rail-action-icon">🧭</span>
+              <span class="rail-action-icon"><${Icon} name="compass" size=${18} /></span>
               <span>Wilderness Guide (1 egg)</span>
             </button>
           </div>`}
@@ -510,7 +511,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
                 setDiscardIndex('');
               }}
             >
-              <span class="rail-action-icon">🪦</span>
+              <span class="rail-action-icon"><${Icon} name="grave" size=${18} /></span>
               <span>Raid Discard Pile (Tomb Raider)</span>
             </button>
           </div>`}
@@ -529,7 +530,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
               disabled=${!tagAlongTarget}
               onClick=${() => dispatch({ type: 'tagAlong', playerId: player.id, targetPlayerId: tagAlongTarget })}
             >
-              <span class="rail-action-icon">🐥</span>
+              <span class="rail-action-icon"><${Icon} name="flock" size=${18} /></span>
               <span>Tag Along</span>
             </button>
           </div>`}

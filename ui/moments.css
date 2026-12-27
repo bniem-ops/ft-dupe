@@ -150,8 +150,6 @@
   background: rgba(243, 239, 228, 0.9);
   color: var(--gs-heart);
   font: 400 clamp(17px, 4.2vw, 28px) / 1 var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   transform: rotate(-13deg);
   animation: ms-stamp calc(320ms * var(--pace)) cubic-bezier(0.5, 0, 0.9, 0.6) calc((var(--at) - 220ms) * var(--pace)) backwards;
 }

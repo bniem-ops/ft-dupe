@@ -1,12 +1,12 @@
 // The quick reactions players can send each other. Pure: no DOM, no Firestore.
 
 export const REACTIONS = [
-  { key: 'clap', icon: '👏', text: 'Nice!', sound: 'clap' },
-  { key: 'laugh', icon: '😂', text: 'Ha!', sound: 'cluck' },
-  { key: 'gasp', icon: '😱', text: 'Yikes!', sound: 'gasp' },
-  { key: 'thanks', icon: '❤️', text: 'Thanks!', sound: 'peep' },
-  { key: 'luck', icon: '🍀', text: 'Good luck!', sound: 'chime' },
-  { key: 'hurry', icon: '⏰', text: 'Tick tock!', sound: 'tick' },
+  { key: 'clap', text: 'Nice!', sound: 'clap' },
+  { key: 'laugh', text: 'Ha!', sound: 'cluck' },
+  { key: 'gasp', text: 'Yikes!', sound: 'gasp' },
+  { key: 'thanks', text: 'Thanks!', sound: 'peep' },
+  { key: 'luck', text: 'Good luck!', sound: 'chime' },
+  { key: 'hurry', text: 'Tick tock!', sound: 'tick' },
 ];
 
 export const findReaction = (key) => REACTIONS.find((r) => r.key === key);

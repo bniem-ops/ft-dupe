@@ -122,7 +122,6 @@
   position: relative;
   padding: 4px 5px;
   font: 10px/1.2 var(--font-display);
-  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 

@@ -15,7 +15,7 @@ export const CHICKEN_ABILITIES: Record<string, Partial<Record<Stage, ChickenAbil
     1: { weatherImmunity: ['Nighttime'], startingBonusCards: 1 }, // Stargazer
     2: { auraTeammateRollBonus: 1, auraPredatorRollPenalty: 1 }, // Battle Cry
     3: {
-      // Berseker
+      // Berserker
       onDamageTaken: (ctx, rng) => {
         const roll = peekRollIntercept(ctx.state, ctx.playerId, rollDie(rng), rng);
         if (roll === 6) return 2;
@@ -40,8 +40,7 @@ export const CHICKEN_ABILITIES: Record<string, Partial<Record<Stage, ChickenAbil
     3: { eggExchangeRate: 2 }, // Superior Product
   },
   'Eggatha Christie': {
-    // Warm-Hardy — "Drough" is a confirmed typo for Drought
-    // (docs/rules-audit.md); "Extreme Heat" is the only heat-named card
+    // Warm-Hardy (docs/rules-audit.md); "Extreme Heat" is the only heat-named card
     // (Heat Wave).
     1: { startingEggs: 1, weatherImmunity: ['Drought', 'Heat Wave'] },
     2: { forageRoll: { threshold: 3, bonusFood: 2 } }, // The Forager

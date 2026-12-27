@@ -1,6 +1,7 @@
 import { html } from 'htm/preact';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { HowToPlay } from './howToPlay.js';
+import { Icon } from './icons.js';
 import { chickenThumbPath, CHICKENS_WITH_ART } from '../chickenArt.js';
 
 const CODE_LENGTH = 4;
@@ -95,24 +96,29 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
     <div class="entry-screen">
       <div class="entry-stack">
         <div class="entry-fan" aria-hidden="true">
-          ${fan.map((name, i) => html`<div key=${name} class=${`entry-fan-card is-${i + 1}`}><img src=${chickenThumbPath(name)} alt="" /></div>`)}
+          ${fan.map(
+            (bird, i) => html`<div key=${bird} class=${`entry-fan-card is-${i + 1}`}>
+              <img src=${chickenThumbPath(bird)} alt="" />
+              <span>${bird.split(',')[0]}</span>
+            </div>`,
+          )}
         </div>
-        <div class="entry-card">
+        <div class="panel entry-card">
           <div class="entry-title">
-            <div class="entry-wordmark is-dropping" aria-label="Flock Together">
-              ${['FLOCK', 'TOGETHER'].map(
+            <h1 class="entry-wordmark is-dropping" aria-label="Flock Together">
+              ${['Flock', 'Together'].map(
                 (word, w) => html`<span key=${word} class="entry-word" aria-hidden="true">
                   ${word.split('').map((letter, i) => html`<span key=${i} style=${{ '--i': w * 5 + i }}>${letter}</span>`)}
                 </span>`,
               )}
-            </div>
-            <div class="entry-tagline">Survive the season. Keep the flock fed.</div>
+            </h1>
+            <p class="entry-tagline">Survive the season. Keep the flock fed.</p>
           </div>
 
           ${error && html`<div class="error-banner">${error}</div>`}
 
-          <div class="field entry-name-field">
-            <label>YOUR NAME</label>
+          <label class="entry-name-field">
+            Your name
             <input
               type="text"
               value=${name}
@@ -121,49 +127,44 @@ export function Entry({ onHost, onJoin, onSolo, error }) {
               placeholder="Enter your name"
               maxlength="20"
             />
-          </div>
+          </label>
 
-          <div class="entry-actions">
-            <button type="button" class="entry-host-btn" disabled=${!trimmedName || busy} onClick=${handleHost}>
-              ${busy === 'host' ? 'OPENING THE COOP…' : 'HOST A FLOCK'}
-            </button>
-            <div class="entry-host-hint">Opens a lobby — you pick the settings while others arrive.</div>
+          <button type="button" class="btn-gold entry-host-btn" disabled=${!trimmedName || busy} onClick=${handleHost}>
+            ${busy === 'host' ? 'Opening the coop…' : 'Host a flock'}
+          </button>
 
-            <div class="entry-divider"><span>OR JOIN ONE</span></div>
-
+          <div class="entry-join">
+            <span class="entry-join-label">Or join one with its code</span>
             <div class="entry-join-row">
-              <div class="entry-code-boxes">
-                ${code.map(
-                  (char, i) => html`<input
-                    key=${i}
-                    ref=${boxRefs[i]}
-                    type="text"
-                    class=${`entry-code-box ${char ? 'is-filled' : ''}`}
-                    maxlength=${CODE_LENGTH}
-                    value=${char}
-                    onInput=${(e) => handleBoxInput(i, e)}
-                    onKeyDown=${(e) => handleBoxKeyDown(i, e)}
-                  />`,
-                )}
-              </div>
+              ${code.map(
+                (char, i) => html`<input
+                  key=${i}
+                  ref=${boxRefs[i]}
+                  type="text"
+                  aria-label=${`Code letter ${i + 1}`}
+                  class=${`entry-code-box ${char ? 'is-filled' : ''}`}
+                  maxlength=${CODE_LENGTH}
+                  value=${char}
+                  onInput=${(e) => handleBoxInput(i, e)}
+                  onKeyDown=${(e) => handleBoxKeyDown(i, e)}
+                />`,
+              )}
               <button
                 type="button"
-                class="entry-join-btn"
+                class="btn-gold entry-join-btn"
                 disabled=${!trimmedName || fullCode.length !== CODE_LENGTH || busy}
                 onClick=${handleJoin}
               >
-                ${busy === 'join' ? '…' : 'JOIN'}
+                ${busy === 'join' ? '…' : 'Join'}
               </button>
             </div>
           </div>
 
-          <div class="entry-solo">
-            Playing alone?${' '}
-            <a href="#" onClick=${handleSolo}>Start a solo roost →</a>
+          <div class="entry-more">
+            <button type="button" class="btn-wood entry-solo-btn" disabled=${!trimmedName || busy} onClick=${handleSolo}><${Icon} name="egg" /> Play alone</button>
+            <button type="button" class="btn-wood entry-howto-btn" onClick=${() => setShowHowToPlay(true)}><${Icon} name="help" /> How to play</button>
           </div>
         </div>
-
-        <button type="button" class="entry-howto-btn" onClick=${() => setShowHowToPlay(true)}>How to Play</button>
       </div>
       ${showHowToPlay && html`<${HowToPlay} onClose=${() => setShowHowToPlay(false)} />`}
     </div>

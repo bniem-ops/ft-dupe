@@ -1,62 +1,58 @@
 import { html } from 'htm/preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { findChicken, findPredator, getActiveChickenAbilities, OUTSIDE_LOCATIONS } from '../engine.js';
-import { chickenImagePath, chickenThumbPath } from '../chickenArt.js';
+import { chickenImagePath, chickenThumbPath, stageWord } from '../chickenArt.js';
 import { predatorThumbPath } from '../predatorArt.js';
+import { cleanEffectText } from '../combatSteps.js';
 import { playSound } from '../effects.js';
+import { usePhone } from '../phone.js';
 import { PLAYER_COLORS } from './board.js';
-import { Egg, useMotion, useSoundOnIncrease } from './opening.js';
+import { DiceRange } from './die.js';
+import { Icon } from './icons.js';
+import { Egg, Nest, useMotion, useSoundOnIncrease } from './opening.js';
 
-const STAGE_COLOR = { 1: 'var(--gs-blood)', 2: 'var(--gs-ochre)', 3: 'var(--gs-field)' };
-// When the portrait's egg rocks, cracks and falls open, from the moment the
-// booklet is on show. The first one also waits for the barn doors.
-const HATCH = { doors: 650, crack: 450, open: 1000, gone: 1600 };
+// When a portrait's egg rocks, cracks and falls open. The first ones also
+// wait for the barn doors, and the second bird follows the first.
+const HATCH = { doors: 650, crack: 450, open: 1000, gone: 1600, apart: 260 };
 const START_LOCATIONS = ['Coop', ...OUTSIDE_LOCATIONS];
 
-// "Production" in the chicken data is a full sentence ("Roll 1 die: 3-6 =
-// +1 egg, else nothing") or the stage-1 short form ("+1 food") — the
-// booklet's stat pip wants just the number and unit ("3-6" / "EGG"), so
-// this pulls those back out rather than storing a second copy of the value.
-function productionPip(production) {
-  if (!production) return { value: '—', label: '' };
-  const flat = production.match(/^\+(\d+)\s*(food|egg)$/i);
-  if (flat) return { value: `+${flat[1]}`, label: flat[2].toUpperCase() };
-  const roll = production.match(/(\d+-\d+)\s*=\s*\+\d+\s*(food|egg)/i);
-  if (roll) return { value: roll[1], label: roll[2].toUpperCase() };
-  return { value: production, label: '' };
-}
+const hideBroken = (e) => { e.currentTarget.style.display = 'none'; };
+const withoutTitle = (name) => name.split(',')[0].trim();
 
-function statPips(stage) {
-  return [
-    { value: stage.health ?? '?', label: 'HP' },
-    { value: stage.attackStrength ?? '?', label: 'ATK' },
-    stage.mealsToNext ? { value: stage.mealsToNext, label: 'GROW' } : { value: '—', label: 'MAX' },
-    productionPip(stage.production),
-  ];
-}
-
-// "Surname, uppercased" for the LOCK IN button — the part before a comma
-// (subtitles like "Aracorn, Heir of Condor" name the bird, not a title),
-// last word of what's left ("Madam Chickovsky" -> CHICKOVSKY).
+// The part before a comma ("Aracorn, Heir of Condor" is a name and a title),
+// then the last word of a long one, so the button stays one line.
 function shortName(name) {
-  const words = name.split(',')[0].trim().split(/\s+/);
-  return words[words.length - 1].toUpperCase();
+  const full = withoutTitle(name);
+  return full.length <= 14 ? full : full.split(/\s+/).pop();
 }
 
-function StageRow({ stage }) {
+// "Production" in the chicken data is a sentence ("Roll 1 die: 3-6 = +1 egg,
+// else nothing") or the stage-1 short form ("+1 food"). Shown as the dice
+// that count, or the food it's sure to make.
+function Production({ production }) {
+  if (!production) return null;
+  const flat = production.match(/^\+(\d+)\s*(food|egg)$/i);
+  if (flat) return html`<span class="bird-stat"><${Icon} name=${flat[2].toLowerCase()} size=${16} /><b>${flat[1]}</b> a turn</span>`;
+  const roll = production.match(/(\d+)-(\d+)\s*=\s*\+\d+\s*(food|egg)/i);
+  if (roll) return html`<span class="bird-stat" title=${production}><${DiceRange} from=${Number(roll[1])} to=${Number(roll[2])} /><${Icon} name=${roll[3].toLowerCase()} size=${17} /></span>`;
+  return html`<span class="bird-stat">${production}</span>`;
+}
+
+function StageRow({ name, stage }) {
   return html`
-    <div class="draft-stage-row" style=${`border-left-color:${STAGE_COLOR[stage.stage]}`}>
-      <div class="draft-stage-medal" style=${`background:${STAGE_COLOR[stage.stage]}`}>${stage.stage}</div>
-      <div class="draft-stage-body">
-        <div class="draft-stage-headline">
-          <span class="draft-ability-name">${stage.abilities.find((a) => a.name)?.name ?? stage.label}</span>
-          <span class="draft-stage-label">${stage.label}</span>
-        </div>
-        <div class="draft-ability-text">${stage.abilities.map((a) => a.text).filter(Boolean).join(' ')}</div>
-        <div class="draft-stat-pips">
-          ${statPips(stage).map(
-            (p, i) => html`<span key=${i} class="draft-stat-pip"><b>${p.value}</b>${p.label}</span>`,
-          )}
+    <div class="bird-stage">
+      <div class="bird-stage-head">
+        <b>${stageWord(name, stage.stage)}</b>
+        <span>${stage.mealsToNext ? `${stage.mealsToNext} meals to grow` : 'Fully grown'}</span>
+      </div>
+      <div>
+        ${stage.abilities
+          .filter((a) => a.text)
+          .map((a, i) => html`<p key=${i} class="bird-ability">${a.name && html`<b>${a.name}.</b>${' '}`}${a.text}${/[.!?]$/.test(a.text) ? '' : '.'}</p>`)}
+        <div class="bird-stats">
+          <span class="bird-stat" aria-label=${`${stage.health ?? '?'} health`}><${Icon} name="heart" size=${16} color="var(--gs-heart)" /><b>${stage.health ?? '?'}</b></span>
+          <span class="bird-stat" aria-label=${`Attack ${stage.attackStrength ?? '?'}`}><${Icon} name="claws" size=${16} /><b>${stage.attackStrength ?? '?'}</b></span>
+          <${Production} production=${stage.production} />
         </div>
       </div>
     </div>
@@ -64,15 +60,16 @@ function StageRow({ stage }) {
 }
 
 // The bird's portrait, under an egg the first time you see it.
-function Portrait({ name, art, hatch, waitForDoors, onHatched, lockedIn }) {
+function Portrait({ name, hatchAfter, onHatched }) {
   const { still, factor } = useMotion();
-  const [egg, setEgg] = useState(hatch && !still ? 'whole' : null);
+  const [egg, setEgg] = useState(hatchAfter != null && !still ? 'whole' : null);
+  const art = chickenImagePath(name, 1);
   useEffect(() => {
     if (!egg) {
       onHatched();
       return undefined;
     }
-    const at = (ms, fn) => setTimeout(fn, (ms + (waitForDoors ? HATCH.doors : 0)) * factor);
+    const at = (ms, fn) => setTimeout(fn, (ms + hatchAfter) * factor);
     const timers = [
       at(HATCH.crack, () => { setEgg('cracked'); playSound('crack'); }),
       at(HATCH.open, () => { setEgg('hatched'); playSound('peep'); onHatched(); }),
@@ -81,223 +78,183 @@ function Portrait({ name, art, hatch, waitForDoors, onHatched, lockedIn }) {
     return () => timers.forEach(clearTimeout);
   }, []);
   return html`
-    <div class=${`draft-book-art ${egg === 'hatched' ? 'is-hatching' : ''}`}>
-      <span class="draft-book-art-kicker">CHICKEN ART</span>
-      ${art &&
-      html`<img
-        class="draft-book-art-img"
-        style=${{ backgroundImage: `url(${chickenThumbPath(name)})` }}
-        src=${art}
-        alt=${name}
-        onError=${(e) => { e.currentTarget.style.display = 'none'; }}
-      />`}
-      ${egg && html`<div class=${`draft-hatch is-${egg}`}><${Egg} state=${egg} /></div>`}
-      ${lockedIn && html`<div class="draft-stamp">LOCKED IN</div>`}
-    </div>
+    <span class=${`bird-art ${egg === 'hatched' ? 'is-hatching' : ''}`}>
+      ${art && html`<img style=${{ backgroundImage: `url(${chickenThumbPath(name)})` }} src=${art} alt="" onError=${hideBroken} />`}
+      ${egg && html`<span class=${`draft-hatch is-${egg}`}><${Egg} matte state=${egg} /></span>`}
+    </span>
   `;
 }
 
-// `turn` is which way the page is flipping: 1 forward, -1 back, 0 for the
-// booklet that was already open.
-function Booklet({ name, turn, hatch, onHatched, lockedIn }) {
+function BirdCard({ name, color, picked, lockedIn, onPick, ...portrait }) {
   const chicken = findChicken(name);
-  const stage1 = chicken.stages.find((s) => s.stage === 1);
-  const health = parseInt(stage1?.health, 10) || 0;
-  const attack = parseInt(stage1?.attackStrength, 10) || 0;
-  const art = chickenImagePath(name, 1);
+  const mine = lockedIn === name;
   return html`
-    <div class=${`draft-spread ${turn ? 'is-turning' : ''} ${lockedIn ? 'is-locked' : ''}`}>
-      <div class="draft-page draft-page-abilities">
-        <div class="draft-page-head">
-          <span class="draft-page-title">ABILITIES</span>
-          <span class="draft-page-subtitle">unlocked as she grows</span>
-        </div>
-        ${chicken.stages.map((s) => html`<${StageRow} key=${s.stage} stage=${s} />`)}
-      </div>
-      <div class="draft-spine"></div>
-      <div class="draft-page draft-page-portrait">
-        <${Portrait} name=${name} art=${art} hatch=${hatch} waitForDoors=${turn === 0} onHatched=${onHatched} lockedIn=${lockedIn} />
-        <div class="draft-page-portrait-body">
-          <div class="draft-page-name">${name}</div>
-          <div class="draft-page-breed">${chicken.breed}</div>
-          <div class="draft-page-vitals">
-            <span class="draft-page-hearts">${'❤'.repeat(health)}</span>
-            <span class="draft-page-claws">${'👊'.repeat(attack)}</span>
-          </div>
-          ${chicken.flavorQuote && html`<div class="draft-page-quote">"${chicken.flavorQuote}"</div>`}
-        </div>
-      </div>
-      ${turn !== 0 && html`<div class=${`draft-leaf ${turn < 0 ? 'is-back' : ''}`} aria-hidden="true"></div>`}
-    </div>
+    <button
+      type="button"
+      class=${`bird ${picked ? 'is-picked' : ''} ${mine ? 'is-locked' : ''} ${lockedIn && !mine ? 'is-passed' : ''}`}
+      style=${{ '--seat': color }}
+      aria-pressed=${picked}
+      disabled=${!!lockedIn}
+      onClick=${onPick}
+    >
+      <span class="bird-top">
+        <${Portrait} name=${name} ...${portrait} />
+        <span class="bird-plate">
+          <span class="bird-name">${name}</span>
+          <span class="bird-breed">${chicken.breed}</span>
+          ${chicken.flavorQuote && html`<span class="bird-quote">“${chicken.flavorQuote}”</span>`}
+          ${mine && html`<span class="bird-locked"><${Icon} name="check" size=${18} /> Locked in</span>`}
+        </span>
+      </span>
+      <span class="bird-stages">${chicken.stages.map((s) => html`<${StageRow} key=${s.stage} name=${name} stage=${s} />`)}</span>
+    </button>
   `;
 }
 
-function PredatorsStrip({ predators }) {
+// On a phone this is a row of small pictures that opens to the full list.
+function PredatorsStrip({ predators, phone }) {
+  const [open, setOpen] = useState(false);
+  const cards = predators.regular.map((name) => ({ name, stage: findPredator(name).stages.find((s) => s.stage === 1) }));
   return html`
-    <div class="draft-predators">
-      <div class="draft-predators-label">THIS GAME'S${' '}<br />PREDATORS</div>
-      <div class="draft-predators-cards">
-        ${predators.regular.map((name, i) => {
-          const data = findPredator(name);
-          const stage1 = data.stages.find((s) => s.stage === 1);
-          return html`<div class="draft-predator-chip" key=${name} style=${{ '--i': i }}>
-            <img class="draft-predator-art" src=${predatorThumbPath(name)} alt="" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />
-            <span class="draft-predator-name">${name}</span>
-            <span class="draft-predator-note">return <b>${stage1?.returnAttack ?? '?'}</b> · ${stage1?.effect ?? ''}</span>
-          </div>`;
-        })}
-      </div>
-      <div class="draft-predators-hint">Pick a bird that answers them.</div>
-    </div>
-  `;
-}
-
-// Seat colors match the lobby's eggs and the pegs on the board.
-function TablePanel({ seatIds, seats, chosenChicken, allCandidates, myPlayerId }) {
-  const rows = seatIds
-    .filter((id) => seats[id])
-    .map((id) => {
-      const locked = chosenChicken[id];
-      const pair = allCandidates?.[id] ?? [];
-      return { id, color: PLAYER_COLORS[seatIds.indexOf(id)], name: seats[id].name, isMe: id === myPlayerId, locked, pair };
-    });
-  return html`
-    <div class="draft-table-panel">
-      <div class="draft-table-head">
-        <span class="draft-table-title">AT THE TABLE</span>
-        <span class="draft-table-subtitle">who's weighing what</span>
-      </div>
-      <div class="draft-table-rows">
-        ${rows.map(
-          (row) => html`
-            <div key=${row.id} class=${`draft-table-row ${row.isMe ? 'is-me' : ''} ${row.locked ? 'is-locked' : ''}`}>
-              <div class="draft-table-row-head">
-                <span class="draft-table-avatar" style=${{ background: row.color }}>${row.name.charAt(0).toUpperCase()}</span>
-                <span class="draft-table-name">${row.name}${row.isMe ? ' — you' : ''}</span>
-                <span class=${`draft-table-status ${row.locked ? 'is-locked' : ''}`}>${row.locked ? 'LOCKED' : 'CHOOSING'}</span>
+    <section class="draft-predators" aria-label="You’re up against">
+      ${phone
+        ? html`<button type="button" class="draft-predators-toggle" aria-expanded=${open} onClick=${() => setOpen(!open)}>
+            <span>You’re up against<b>${open ? 'Hide what they do' : 'See what they do'}</b></span>
+            ${cards.map(({ name }) => html`<img key=${name} src=${predatorThumbPath(name)} alt=${name} onError=${hideBroken} />`)}
+          </button>`
+        : html`<span class="draft-predators-label">You’re up against</span>`}
+      ${(!phone || open) &&
+      cards.map(
+        ({ name, stage }, i) => html`
+          <div class="draft-predator" key=${name} style=${{ '--i': i }}>
+            <img src=${predatorThumbPath(name)} alt="" onError=${hideBroken} />
+            <div>
+              <div class="draft-predator-name">
+                <span>${name}</span>
+                <span class="bird-stat" aria-label=${`Hits back for ${stage?.returnAttack ?? '?'}`}><${Icon} name="claws" size=${16} /><b>${stage?.returnAttack ?? '?'}</b></span>
               </div>
-              <div class="draft-table-spines">
-                ${row.pair.map((name) => {
-                  const chosen = row.locked === name;
-                  const dimmed = row.locked && !chosen;
-                  return html`<div key=${name} class=${`draft-table-spine ${chosen ? 'is-chosen' : ''} ${dimmed ? 'is-dimmed' : ''}`}>
-                    <img class="draft-table-spine-art" src=${chickenThumbPath(name)} alt="" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />
-                    <span class="draft-table-spine-name">${name}</span>
-                    <span class="draft-table-spine-breed">${findChicken(name).breed}</span>
-                  </div>`;
-                })}
-              </div>
+              ${stage?.effect && html`<p>${cleanEffectText(stage.effect)}</p>`}
             </div>
-          `,
-        )}
-      </div>
-      <div class="draft-table-footnote">Everyone's pair is face-up — talk it over before you lock in. Locked birds turn ochre.</div>
-    </div>
+          </div>
+        `,
+      )}
+    </section>
   `;
 }
 
-// Each candidate is shown as a spiral-bound two-page spread (abilities /
-// portrait); only one booklet is open at a time, switched via the tabs.
-// AT THE TABLE shows every seat's pair face-up — dealtChickens (passed as
-// allCandidates) is already synced to every device, so this needs no
-// engine change, just forwarding the full map instead of only your own pair.
+// Everyone else's two birds, face up. The nests are the lobby's.
+function TablePanel({ seatIds, seats, chosenChicken, allCandidates, myPlayerId }) {
+  const others = seatIds.filter((id) => seats[id] && id !== myPlayerId);
+  if (others.length === 0) return null;
+  return html`
+    <aside class="panel draft-table">
+      <h2>At the table</h2>
+      ${others.map((id) => {
+        const locked = chosenChicken[id];
+        return html`
+          <div key=${id} class=${`draft-seat ${locked ? 'is-locked' : ''}`}>
+            <div class="draft-seat-who">
+              <${Nest} seat=${seatIds.indexOf(id)} />
+              <span class="draft-seat-name"><span>${seats[id].name}</span>${locked && html`<${Icon} name="check" size=${15} />`}</span>
+            </div>
+            ${(allCandidates?.[id] ?? []).map(
+              (name) => html`
+                <div key=${name} class=${`draft-seat-bird ${locked && locked !== name ? 'is-passed' : ''}`} title=${name}>
+                  <img src=${chickenThumbPath(name)} alt="" onError=${hideBroken} />
+                  <span>${withoutTitle(name)}</span>
+                </div>
+              `,
+            )}
+          </div>
+        `;
+      })}
+      <p>A check means that player has locked in.</p>
+    </aside>
+  `;
+}
+
+// Both birds side by side, so they can be compared; a phone shows one at a
+// time with tabs. dealtChickens (passed as allCandidates) is already synced
+// to every device, so showing everyone's pair needs no engine change.
 export function ChickenDraft({ predators, candidates, allCandidates, lockedIn, seatIds, seats, chosenChicken, myPlayerId, onLockIn, onLeave }) {
-  const [openBook, setOpenBook] = useState(() => Math.max(0, candidates.indexOf(lockedIn)));
-  const [turn, setTurn] = useState(0);
+  const phone = usePhone();
+  const [picked, setPicked] = useState(() => Math.max(0, candidates.indexOf(lockedIn)));
   const hatched = useRef(new Set(lockedIn ? candidates : [])).current;
   const [startingLocation, setStartingLocation] = useState('Coop');
 
-  const openName = candidates[openBook];
-  const waitingOn = seatIds.filter((id) => id !== myPlayerId && seats[id] && !chosenChicken[id]).map((id) => seats[id].name);
+  const pickedName = candidates[picked];
+  const color = PLAYER_COLORS[seatIds.indexOf(myPlayerId)];
   const filledSeats = seatIds.filter((id) => seats[id]);
   const lockedCount = filledSeats.filter((id) => chosenChicken[id]).length;
-  const canChooseLocation = getActiveChickenAbilities(openName, 1).some((a) => a.mayChooseStartingLocation);
+  const waitingOn = filledSeats.filter((id) => id !== myPlayerId && !chosenChicken[id]).map((id) => seats[id].name);
+  const stillChoosing = `${waitingOn.join(', ')} ${waitingOn.length === 1 ? 'is' : 'are'} still choosing`;
+  const canChooseLocation = getActiveChickenAbilities(pickedName, 1).some((a) => a.mayChooseStartingLocation);
 
   useSoundOnIncrease(lockedCount, 'stamp');
 
-  function openTab(i) {
-    if (i === openBook) return;
-    setTurn(i > openBook ? 1 : -1);
+  function pick(i) {
+    if (i === picked) return;
     playSound('page');
-    setOpenBook(i);
+    setPicked(i);
     setStartingLocation('Coop');
   }
 
   return html`
     <div class="draft-screen">
-      <div class="draft-topbar">
-        <span class="draft-title">CHOOSE YOUR BIRD</span>
-        <span class="draft-topbar-divider"></span>
-        <span class="draft-subhead">Two booklets are on the table in front of you. Take your time.</span>
-        <div class="draft-topbar-spacer"></div>
-        <span class="draft-topbar-count">${lockedCount} OF ${filledSeats.length} LOCKED IN</span>
-        <button type="button" class="roost-leave-btn" onClick=${onLeave}>Leave</button>
-      </div>
+      <header class="draft-topbar">
+        <h1>Choose your bird</h1>
+        ${filledSeats.length > 1 && html`<span class="draft-count">${lockedCount} of ${filledSeats.length} locked in</span>`}
+        <button type="button" class="btn-wood" onClick=${onLeave}>Leave</button>
+      </header>
 
-      <${PredatorsStrip} predators=${predators} />
+      <${PredatorsStrip} predators=${predators} phone=${phone} />
+
+      ${phone &&
+      html`<div class="draft-tabs">
+        ${candidates.map(
+          (name, i) => html`<button key=${name} type="button" class="draft-tab" aria-pressed=${i === picked} onClick=${() => pick(i)}>
+            <img src=${chickenThumbPath(name)} alt="" onError=${hideBroken} />${withoutTitle(name)}
+          </button>`,
+        )}
+      </div>`}
 
       <div class="draft-body">
-        <div class="draft-booklet-col">
-          <div class="draft-tabs">
-            ${candidates.map(
-              (name, i) => html`<button
+        <div class="draft-birds">
+          ${candidates.map(
+            (name, i) =>
+              (!phone || i === picked) &&
+              html`<${BirdCard}
                 key=${name}
-                type="button"
-                class=${`draft-tab ${i === openBook ? 'is-open' : ''}`}
-                onClick=${() => openTab(i)}
-              >${name}</button>`,
-            )}
-            <div class="draft-tabs-spacer"></div>
-            <span class="draft-booklet-count">Booklet ${openBook + 1} of 2</span>
-          </div>
-
-          <${Booklet}
-            key=${openName}
-            name=${openName}
-            turn=${turn}
-            hatch=${!hatched.has(openName)}
-            onHatched=${() => hatched.add(openName)}
-            lockedIn=${lockedIn === openName}
-          />
-
-          <div class="draft-footer">
-            ${!lockedIn &&
-            canChooseLocation &&
-            html`<div class="draft-start-at">
-              <span class="draft-start-at-label">START AT</span>
-              ${START_LOCATIONS.map(
-                (loc) => html`<button
-                  key=${loc}
-                  type="button"
-                  class=${`draft-start-pill ${startingLocation === loc ? 'is-selected' : ''}`}
-                  onClick=${() => setStartingLocation(loc)}
-                >${loc === 'Coop' ? 'Coop (default)' : loc}</button>`,
-              )}
-            </div>`}
-            <div class="draft-footer-spacer"></div>
-            ${lockedIn
-              ? html`<div class="draft-footer-locked">
-                  You locked in <b>${lockedIn}</b>. ${waitingOn.length > 0 ? `Waiting on: ${waitingOn.join(', ')}` : "Everyone's ready — starting the game…"}
-                </div>`
-              : html`
-                  ${waitingOn.length > 0 && html`<span class="draft-waiting">${waitingOn.join(', ')} still choosing</span>`}
-                  <button
-                    type="button"
-                    class="draft-lockin-btn"
-                    onClick=${() => onLockIn(openName, canChooseLocation ? startingLocation : 'Coop')}
-                  >LOCK IN ${shortName(openName)}</button>
-                `}
-          </div>
+                name=${name}
+                color=${color}
+                picked=${i === picked}
+                lockedIn=${lockedIn}
+                onPick=${() => pick(i)}
+                hatchAfter=${hatched.has(name) ? null : hatched.size === 0 ? HATCH.doors + (phone ? 0 : i * HATCH.apart) : 0}
+                onHatched=${() => hatched.add(name)}
+              />`,
+          )}
         </div>
 
-        <${TablePanel}
-          seatIds=${seatIds}
-          seats=${seats}
-          chosenChicken=${chosenChicken}
-          allCandidates=${allCandidates}
-          myPlayerId=${myPlayerId}
-        />
+        <${TablePanel} seatIds=${seatIds} seats=${seats} chosenChicken=${chosenChicken} allCandidates=${allCandidates} myPlayerId=${myPlayerId} />
       </div>
+
+      <footer class="draft-footer">
+        ${!lockedIn &&
+        canChooseLocation &&
+        html`<div class="draft-start" role="group" aria-label="Where to start">
+          <span>Start at</span>
+          ${START_LOCATIONS.map(
+            (loc) => html`<button key=${loc} type="button" class="chip" aria-pressed=${startingLocation === loc} onClick=${() => setStartingLocation(loc)}>${loc}</button>`,
+          )}
+        </div>`}
+        ${lockedIn
+          ? html`<p class="draft-waiting">You locked in <b>${lockedIn}</b>. ${waitingOn.length > 0 ? `${stillChoosing}.` : 'Starting the game…'}</p>`
+          : html`
+              ${waitingOn.length > 0 && html`<p class="draft-waiting">${stillChoosing}</p>`}
+              <button type="button" class="btn-gold draft-lockin-btn" onClick=${() => onLockIn(pickedName, canChooseLocation ? startingLocation : 'Coop')}>Lock in ${shortName(pickedName)}</button>
+            `}
+      </footer>
     </div>
   `;
 }
