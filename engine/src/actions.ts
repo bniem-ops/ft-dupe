@@ -457,7 +457,7 @@ export function useGasMask(state: GameState, playerId: string, targetId: string)
   if (!predator) throw new Error(`Unknown predator: ${targetId}`);
   if (predator.location !== player.location) throw new Error(`${targetId} must be nearby to use Gas Mask on it`);
 
-  const updatedPlayer = { ...player, lootCharges: { ...player.lootCharges, 'Professor Moltiarty': 0 } };
+  const updatedPlayer = { ...player, lootCharges: { ...player.lootCharges, 'Professor Moltiarty': player.lootCharges['Professor Moltiarty'] - 1 } };
   const predators = state.predators.map((p) =>
     p.name === targetId ? { ...p, returnAttackReductionToday: p.returnAttackReductionToday + reduction.amount } : p,
   );
@@ -805,7 +805,7 @@ export function useDungeonKeys(state: GameState, playerId: string, targetPlayerI
   };
   const keptCard: HeldGrubCard = { cardId: keptId, currentHealth: 1, rewardUsed: false };
   const givenCard: HeldGrubCard = { cardId: givenId, currentHealth: 1, rewardUsed: false };
-  const holder = { ...player, lootCharges: { ...player.lootCharges, 'Sheriff of Rottingham': 0 }, grubHand: [...player.grubHand, keptCard] };
+  const holder = { ...player, lootCharges: { ...player.lootCharges, 'Sheriff of Rottingham': player.lootCharges['Sheriff of Rottingham'] - 1 }, grubHand: [...player.grubHand, keptCard] };
 
   const players =
     targetPlayerId === playerId

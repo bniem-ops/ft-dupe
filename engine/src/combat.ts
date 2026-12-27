@@ -33,7 +33,7 @@ import { dealFaceUp } from './grubs.js';
 import { bossHealthBonus } from './setup.js';
 import { activeWeatherEffect, redrawWeatherCard } from './abilities/weather.js';
 import { getActiveChickenAbilities, nearbyAuraPredatorRollPenalty, applyRollIntercept, peekRollIntercept } from './abilities/chickens.js';
-import { PREDATOR_EFFECTS, PREDATOR_LOOT, lootUsesLeft, spendLootUse } from './abilities/predators.js';
+import { PREDATOR_EFFECTS, PREDATOR_LOOT, grantLootDrop, lootUsesLeft, spendLootUse } from './abilities/predators.js';
 import { GRUB_DEFEND_EFFECTS } from './abilities/grubCards.js';
 
 // Coopella's "redraw on Fair/Sunny/Snow" clause — the guaranteed-positive
@@ -228,7 +228,7 @@ export function applyDamageAndMaybeDeath(player: PlayerState, damage: number): P
   // this one function (combat return attacks, weather/Bird Flu damage,
   // splash damage, card/reward health costs).
   if (damaged.lootDrops.includes('Gravekeeper Fowl') && (damaged.lootCharges['Gravekeeper Fowl'] ?? 0) > 0) {
-    return { ...damaged, health: 1, lootCharges: { ...damaged.lootCharges, 'Gravekeeper Fowl': 0 } };
+    return { ...damaged, health: 1, lootCharges: { ...damaged.lootCharges, 'Gravekeeper Fowl': damaged.lootCharges['Gravekeeper Fowl'] - 1 } };
   }
   return applyDeath(damaged);
 }
@@ -450,22 +450,7 @@ function grantPredatorDefeatConsequences(
   predatorName: string,
   killerId: string,
 ): GameState {
-  let killer = getPlayer(state.players, killerId);
-  const usesBefore = lootUsesLeft(killer, predatorName); // a second copy adds to the first
-  killer = { ...killer, lootDrops: [...killer.lootDrops, predatorName] };
-  const loot = PREDATOR_LOOT[predatorName];
-  if (loot?.permanentAttackBonus) {
-    killer = { ...killer, attackStrength: killer.attackStrength + loot.permanentAttackBonus };
-  }
-  if (loot?.permanentMaxHealthBonus) {
-    killer = { ...killer, maxHealth: killer.maxHealth + loot.permanentMaxHealthBonus, health: killer.health + loot.permanentMaxHealthBonus };
-  }
-  if (loot?.stash) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: loot.stash.startingAmount } };
-  if (loot?.chargedRangedAttack) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: loot.chargedRangedAttack.charges } };
-  if (loot?.activatableAttackReduction) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: 1 } };
-  if (loot?.maxUses) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: usesBefore + loot.maxUses } };
-  if (loot?.dungeonKeys) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: 1 } };
-  if (loot?.selfRevive) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: 1 } };
+  let killer = grantLootDrop(getPlayer(state.players, killerId), predatorName);
 
   let bonusDeck = state.bonusDeck;
   // Revenge: "present" means at the Predator's location when it falls —

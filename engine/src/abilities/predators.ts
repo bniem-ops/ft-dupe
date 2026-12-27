@@ -325,7 +325,7 @@ export const PREDATOR_LOOT: Record<string, PredatorLoot> = {
 };
 
 // Uses left on a held Loot Drop. A multi-use card with no counter is
-// untouched: it was dealt at setup, or won in a game saved before the limit.
+// untouched: it was won or dealt in a game saved before the limit.
 export function lootUsesLeft(player: Pick<PlayerState, 'lootDrops' | 'lootCharges'>, predatorName: string): number {
   if (!player.lootDrops.includes(predatorName)) return 0;
   return player.lootCharges?.[predatorName] ?? PREDATOR_LOOT[predatorName]?.maxUses ?? 0;
@@ -335,4 +335,23 @@ export function spendLootUse(player: PlayerState, predatorName: string): PlayerS
   const left = lootUsesLeft(player, predatorName);
   if (left < 1) throw new Error(`${predatorName}'s Loot Drop has no uses left`);
   return { ...player, lootCharges: { ...player.lootCharges, [predatorName]: left - 1 } };
+}
+
+// Hands a player a Loot Drop, ready to use, whether won from a Predator or
+// dealt at setup (difficulty 1). A second copy of a card adds its uses to
+// what's left of the first.
+export function grantLootDrop(player: PlayerState, predatorName: string): PlayerState {
+  const loot = PREDATOR_LOOT[predatorName];
+  const attackBonus = loot?.permanentAttackBonus ?? 0;
+  const healthBonus = loot?.permanentMaxHealthBonus ?? 0;
+  const singleUse = loot?.activatableAttackReduction || loot?.dungeonKeys || loot?.selfRevive;
+  const uses = loot?.stash?.startingAmount ?? loot?.chargedRangedAttack?.charges ?? loot?.maxUses ?? (singleUse ? 1 : 0);
+  return {
+    ...player,
+    lootDrops: [...player.lootDrops, predatorName],
+    attackStrength: player.attackStrength + attackBonus,
+    maxHealth: player.maxHealth + healthBonus,
+    health: player.health + healthBonus,
+    lootCharges: uses ? { ...player.lootCharges, [predatorName]: lootUsesLeft(player, predatorName) + uses } : player.lootCharges,
+  };
 }

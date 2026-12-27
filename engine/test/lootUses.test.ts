@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/setup.js';
 import { resolveCombat } from '../src/combat.js';
-import { useCaveHoard, useChamberstick, useHealingPoultice, usePortableHouse, useSecretTunnels } from '../src/actions.js';
-import { lootUsesLeft, PREDATOR_LOOT } from '../src/abilities/predators.js';
+import { useCaveHoard, useChamberstick, useGasMask, useHealingPoultice, usePortableHouse, useSecretTunnels } from '../src/actions.js';
+import { grantLootDrop, lootUsesLeft, PREDATOR_LOOT } from '../src/abilities/predators.js';
 import { loadPredators } from '../src/data.js';
 import { GameState } from '../src/types.js';
-import { baseConfig } from './testHelpers.js';
+import { baseConfig, seededRng } from './testHelpers.js';
 
 const p1Of = (state: GameState) => state.players.find((p) => p.id === 'p1')!;
 
@@ -81,4 +81,35 @@ test('Bandit Mask keeps its use when there was nothing to soften', () => {
 test('winning a multi-use card starts it at 3', () => {
   const after = resolveCombat(facing({ lootDrops: [] }), 'p1', 'predator', 'Hens Gruber', 60);
   assert.equal(p1Of(after).lootCharges['Hens Gruber'], 3);
+});
+
+test('Loot dealt at the start on difficulty 1 is ready to use', () => {
+  const plain = createGame(baseConfig());
+  const full: Record<string, number> = {
+    Eggsmeralda: 3, 'Sal Moe Nella': 3, Cleopoultra: 3, 'Professor Moltiarty': 1, 'Sheriff of Rottingham': 1, 'Gravekeeper Fowl': 1,
+    'Hens Gruber': 3, Coopella: 3, "Hendel's Mother": 3, 'Chew Bawka': 3, 'Weasma and Clawnk': 3, Layonardo: 3,
+  };
+  const dealt = new Set<string>();
+  for (let seed = 1; seed <= 300; seed++) {
+    const state = createGame(baseConfig({ difficulty: 1, rng: seededRng(seed) }));
+    state.players.forEach((p, i) => {
+      const [name] = p.lootDrops;
+      dealt.add(name);
+      assert.equal(p.lootDrops.length, 1);
+      assert.equal(lootUsesLeft(p, name), full[name] ?? 0, name);
+      assert.equal(p.attackStrength, plain.players[i].attackStrength + (name === 'Ursula Bone' ? 1 : 0));
+      assert.equal(p.health, plain.players[i].health + (name === 'Shere Corn' ? 1 : 0));
+      assert.equal(p.maxHealth, p.health);
+    });
+  }
+  assert.deepEqual([...dealt].sort(), Object.keys(PREDATOR_LOOT).sort());
+});
+
+test('a second copy of a card adds its uses, and using one keeps the other', () => {
+  const start = createGame(baseConfig());
+  const twice = grantLootDrop(grantLootDrop(p1Of(start), 'Professor Moltiarty'), 'Professor Moltiarty');
+  const target = start.predators.find((p) => p.name === 'Professor Moltiarty')!;
+  const state = { ...start, players: start.players.map((p) => (p.id === 'p1' ? { ...twice, location: target.location } : p)) };
+  const after = useGasMask(state, 'p1', target.name);
+  assert.equal(lootUsesLeft(p1Of(after), 'Professor Moltiarty'), 1);
 });
