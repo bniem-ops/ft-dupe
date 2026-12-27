@@ -3,7 +3,7 @@
 // version is the "In Hand" part of playerPanel.js.
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
-import { loadBonusCards, loadGrubCards, findPredator, BONUS_CARD_EFFECTS, GRUB_REWARDS } from '../engine.js';
+import { loadBonusCards, loadGrubCards, findPredator, BONUS_CARD_EFFECTS, GRUB_REWARDS, lootUsesLeft } from '../engine.js';
 import { grubImagePath } from '../grubArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { splitLoot } from '../moments.js';
@@ -121,7 +121,7 @@ export function MobileCards({ state, dispatch, setPendingPick, player, playerNam
     }),
     loot: player.lootDrops.map((from) => {
       const { name, text } = splitLoot(findPredator(from).lootDrop);
-      return { name, text: `${text}. From ${from}.`.replaceAll('..', '.'), art: predatorImagePath(from, 1) ?? predatorImagePath(from, 2), loot: lootUse(from, player.lootCharges?.[from]), from };
+      return { name, text: `${text}. From ${from}.`.replaceAll('..', '.'), art: predatorImagePath(from, 1) ?? predatorImagePath(from, 2), loot: lootUse(from, lootUsesLeft(player, from)), from };
     }),
   };
   const mine = cards[tab];
@@ -137,7 +137,7 @@ export function MobileCards({ state, dispatch, setPendingPick, player, playerNam
     if (card.from) {
       return card.loot && (!card.loot.passive || card.loot.spent)
         ? html`<${UseLoot} use=${card.loot} player=${player} others=${others} playerNames=${playerNames} onAct=${act} onPickEnemy=${(type) => arm(type, 'unused', undefined, {})} />`
-        : html`<p class="mp-always"><${Icon} name="check" />Always on, nothing to tap</p>`;
+        : html`<p class="mp-always"><${Icon} name="check" />Always on, nothing to tap${card.loot?.left ? `. ${card.loot.left}` : ''}</p>`;
     }
     if (card.used) return html`<p class="mp-always">Already used</p>`;
     if (!card.effect) return html`<p class="mp-always">This card can’t be played yet</p>`;

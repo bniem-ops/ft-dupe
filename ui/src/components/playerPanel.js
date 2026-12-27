@@ -8,6 +8,7 @@ import {
   BONUS_CARD_EFFECTS,
   GRUB_REWARDS,
   PREDATOR_LOOT,
+  lootUsesLeft,
   activeWeatherName,
   seasonCardList,
 } from '../engine.js';
@@ -557,7 +558,7 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
   player.lootDrops.forEach((name, i) => {
     const key = armKey('loot', i);
     const loot = PREDATOR_LOOT[name];
-    const remaining = player.lootCharges?.[name] ?? 0;
+    const remaining = lootUsesLeft(player, name);
     handTiles.loot.push(html`
       <button key=${key} type="button" class=${`rail-hand-tile kind-loot ${armedCardId === key ? 'is-armed' : ''}`} onClick=${() => toggleArm(key)}>
         <span class="rail-hand-kicker">LOOT</span>
@@ -610,19 +611,20 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
                       </button>`
                     : html`<span class="ref-text">(used)</span>`}
                 </span>`}
-                ${loot?.everyoneAtLocationRefreshExtraAction &&
+                ${loot?.maxUses && html`<span class="ref-text">${remaining > 0 ? `${remaining} ${remaining === 1 ? 'use' : 'uses'} left` : 'No uses left'}</span>`}
+                ${loot?.everyoneAtLocationRefreshExtraAction && remaining > 0 &&
                 html`<button type="button" onClick=${() => { dispatch({ type: 'useChamberstick', playerId: player.id }); close(); }}>Refresh everyone's Token here</button>`}
-                ${loot?.freeDrawBonusCardForSelfOrTeammate &&
+                ${loot?.freeDrawBonusCardForSelfOrTeammate && remaining > 0 &&
                 html`<${CaveHoardControls}
                   otherPlayers=${otherPlayers}
                   playerNames=${playerNames}
                   onUse=${(targetPlayerId) => { dispatch({ type: 'useCaveHoard', playerId: player.id, targetPlayerId }); close(); }}
                 />`}
-                ${loot?.healEveryoneAtLocation &&
+                ${loot?.healEveryoneAtLocation && remaining > 0 &&
                 html`<button type="button" onClick=${() => { dispatch({ type: 'useHealingPoultice', playerId: player.id }); close(); }}>
                   Heal everyone here ${loot.healEveryoneAtLocation}
                 </button>`}
-                ${loot?.freeMoveForSelfOrNearby &&
+                ${loot?.freeMoveForSelfOrNearby && remaining > 0 &&
                 html`<${SecretTunnelsControls}
                   myId=${player.id}
                   otherPlayers=${otherPlayers}
@@ -647,7 +649,7 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
                       onUse=${(targetPlayerId) => { dispatch({ type: 'useDungeonKeys', playerId: player.id, targetPlayerId }); close(); }}
                     />`
                   : html`<span class="ref-text">(used)</span>`)}
-                ${loot?.grantsWeatherImmunityForTurn &&
+                ${loot?.grantsWeatherImmunityForTurn && remaining > 0 &&
                 html`<${PortableHouseControls}
                   myId=${player.id}
                   nearbyOtherPlayers=${nearbyOtherPlayers}

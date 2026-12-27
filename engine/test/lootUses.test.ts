@@ -1,0 +1,84 @@
+// "(multi-use)" Loot Drops stop after 3 uses.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame } from '../src/setup.js';
+import { resolveCombat } from '../src/combat.js';
+import { useCaveHoard, useChamberstick, useHealingPoultice, usePortableHouse, useSecretTunnels } from '../src/actions.js';
+import { lootUsesLeft, PREDATOR_LOOT } from '../src/abilities/predators.js';
+import { loadPredators } from '../src/data.js';
+import { GameState } from '../src/types.js';
+import { baseConfig } from './testHelpers.js';
+
+const p1Of = (state: GameState) => state.players.find((p) => p.id === 'p1')!;
+
+function holding(loot: string, patch: Partial<GameState['players'][number]> = {}): GameState {
+  const state = createGame(baseConfig());
+  return { ...state, players: state.players.map((p) => (p.id === 'p1' ? { ...p, lootDrops: [loot], ...patch } : p)) };
+}
+
+// p1 and a Predator with a return attack of 2 or more that never rolls its effect.
+function facing(patch: Partial<GameState['players'][number]> = {}): GameState {
+  const state = holding('Hens Gruber', { health: 50, maxHealth: 50, ...patch });
+  return {
+    ...state,
+    config: { ...state.config, rng: () => 0 },
+    predators: state.predators.map((p) => (p.name === 'Eggsmeralda' ? { ...p, name: 'Hens Gruber', stage: 1 as const, health: 50, maxHealth: 50 } : p)),
+  };
+}
+
+test('every card printed "(multi-use)" has a limit of 3', () => {
+  const printed = loadPredators().filter((p) => p.name && /multi-use/i.test(p.lootDrop ?? '')).map((p) => p.name as string);
+  assert.equal(printed.length, 7);
+  for (const name of printed) assert.equal(PREDATOR_LOOT[name].maxUses ?? PREDATOR_LOOT[name].chargedRangedAttack?.charges, 3, name);
+});
+
+const uses: [string, (s: GameState) => GameState][] = [
+  ['Coopella', (s) => useChamberstick(s, 'p1')],
+  ["Hendel's Mother", (s) => useCaveHoard(s, 'p1')],
+  ['Chew Bawka', (s) => useHealingPoultice(s, 'p1')],
+  ['Weasma and Clawnk', (s) => useSecretTunnels(s, 'p1', 'Badlands')],
+  ['Layonardo', (s) => usePortableHouse(s, 'p1', 'p1')],
+];
+for (const [name, use] of uses) {
+  test(`${name}'s Loot works 3 times, then refuses`, () => {
+    let state = holding(name);
+    for (const left of [2, 1, 0]) {
+      state = use(state);
+      assert.equal(lootUsesLeft(p1Of(state), name), left);
+    }
+    assert.throws(() => use(state), /no uses left/);
+    assert.deepEqual(p1Of(state).lootDrops, [name]);
+  });
+}
+
+test("using a card on a teammate spends the holder's use and still reaches the teammate", () => {
+  const start = holding('Layonardo');
+  const state = { ...start, players: start.players.map((p) => ({ ...p, location: 'Coop' as const })) };
+  const after = usePortableHouse(state, 'p1', 'p2');
+  assert.equal(lootUsesLeft(p1Of(after), 'Layonardo'), 2);
+  assert.equal(after.players.find((p) => p.id === 'p2')!.pendingWeatherImmuneUntilNextTurn, true);
+});
+
+test('Bandit Mask softens 3 attacks, then stops', () => {
+  let state = facing();
+  const damage: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const before = p1Of(state).health;
+    state = resolveCombat(state, 'p1', 'predator', 'Hens Gruber', 1);
+    damage.push(before - p1Of(state).health);
+  }
+  assert.deepEqual(damage, [1, 1, 1, 2]);
+  assert.equal(lootUsesLeft(p1Of(state), 'Hens Gruber'), 0);
+});
+
+test('Bandit Mask keeps its use when there was nothing to soften', () => {
+  for (const patch of [{ pendingDodgeNextAttack: true }, { pendingIncomingDamageReduction: 5 }]) {
+    const after = resolveCombat(facing(patch), 'p1', 'predator', 'Hens Gruber', 1);
+    assert.equal(lootUsesLeft(p1Of(after), 'Hens Gruber'), 3);
+  }
+});
+
+test('winning a multi-use card starts it at 3', () => {
+  const after = resolveCombat(facing({ lootDrops: [] }), 'p1', 'predator', 'Hens Gruber', 60);
+  assert.equal(p1Of(after).lootCharges['Hens Gruber'], 3);
+});

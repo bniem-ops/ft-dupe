@@ -82,6 +82,8 @@ Other combat notes:
   (final) stage, health multiplier +3.
 - Defeating a Predator awards its **Loot Drop** (single-use, multi-use, or
   permanent) to whoever landed the final blow.
+- A multi-use Loot Drop has 3 uses for the whole game. Bandit Mask works by
+  itself, and each Predator attack it lowers spends one use.
 
 ## Grubs
 

@@ -13,7 +13,7 @@ import {
   nearbyAuraMaxAttackBonus,
   applyRollIntercept,
 } from './abilities/chickens.js';
-import { PREDATOR_LOOT, PREDATOR_EFFECTS } from './abilities/predators.js';
+import { PREDATOR_LOOT, PREDATOR_EFFECTS, spendLootUse } from './abilities/predators.js';
 import { loadBonusCards, loadGrubCards, loadChickens, parseIntField } from './data.js';
 import { BONUS_CARD_EFFECTS } from './abilities/bonusCards.js';
 import { GRUB_REWARDS } from './abilities/grubCards.js';
@@ -537,7 +537,7 @@ export function useChamberstick(state: GameState, playerId: string): GameState {
   const player = requireAlive(state, playerId);
   if (!PREDATOR_LOOT['Coopella']?.everyoneAtLocationRefreshExtraAction) throw new Error('Chamberstick effect not configured');
   if (!player.lootDrops.includes('Coopella')) throw new Error(`${playerId} does not hold Coopella's Chamberstick`);
-  const players = state.players.map((p) => (p.alive && p.location === player.location ? { ...p, extraActionTokenAvailable: true } : p));
+  const players = replacePlayer(state.players, spendLootUse(player, 'Coopella')).map((p) => (p.alive && p.location === player.location ? { ...p, extraActionTokenAvailable: true } : p));
   return { ...state, players };
 }
 
@@ -547,6 +547,7 @@ export function useCaveHoard(state: GameState, playerId: string, targetPlayerId?
   const player = requireAlive(state, playerId);
   if (!PREDATOR_LOOT["Hendel's Mother"]?.freeDrawBonusCardForSelfOrTeammate) throw new Error('Cave Hoard effect not configured');
   if (!player.lootDrops.includes("Hendel's Mother")) throw new Error(`${playerId} does not hold Hendel's Mother's Cave Hoard`);
+  const spentPlayers = replacePlayer(state.players, spendLootUse(player, "Hendel's Mother"));
   const recipientId = targetPlayerId ?? playerId;
   const recipient = getPlayer(state.players, recipientId);
   if (recipientId !== playerId && recipient.location !== player.location) {
@@ -559,8 +560,9 @@ export function useCaveHoard(state: GameState, playerId: string, targetPlayerId?
   }
   const [cardId, ...rest] = drawPile;
   if (cardId == null) return state; // deck fully exhausted — nothing to draw
-  const updatedRecipient = { ...recipient, bonusCardHand: [...recipient.bonusCardHand, cardId] };
-  return { ...state, players: replacePlayer(state.players, updatedRecipient), bonusDeck: { drawPile: rest, discard } };
+  const spentRecipient = getPlayer(spentPlayers, recipientId);
+  const updatedRecipient = { ...spentRecipient, bonusCardHand: [...spentRecipient.bonusCardHand, cardId] };
+  return { ...state, players: replacePlayer(spentPlayers, updatedRecipient), bonusDeck: { drawPile: rest, discard } };
 }
 
 // Healing Poultice (Chew Bawka's Loot): "As a free action, you may heal
@@ -570,7 +572,7 @@ export function useHealingPoultice(state: GameState, playerId: string): GameStat
   const amount = PREDATOR_LOOT['Chew Bawka']?.healEveryoneAtLocation;
   if (!amount) throw new Error('Healing Poultice effect not configured');
   if (!player.lootDrops.includes('Chew Bawka')) throw new Error(`${playerId} does not hold Chew Bawka's Healing Poultice`);
-  const players = state.players.map((p) =>
+  const players = replacePlayer(state.players, spendLootUse(player, 'Chew Bawka')).map((p) =>
     p.alive && p.location === player.location ? { ...p, health: Math.min(p.maxHealth, p.health + amount) } : p,
   );
   return { ...state, players };
@@ -587,7 +589,8 @@ export function useSecretTunnels(state: GameState, playerId: string, destination
   if (moverId !== playerId && mover.location !== player.location) {
     throw new Error(`${moverId} must be nearby ${playerId} to use Secret Tunnels on them`);
   }
-  return { ...state, players: replacePlayer(state.players, { ...mover, location: destination }) };
+  const players = replacePlayer(state.players, spendLootUse(player, 'Weasma and Clawnk'));
+  return { ...state, players: replacePlayer(players, { ...getPlayer(players, moverId), location: destination }) };
 }
 
 // Smallest Chicken / Garden Snail: "When a nearby player leaves your
@@ -903,7 +906,8 @@ export function usePortableHouse(state: GameState, playerId: string, targetPlaye
   if (targetPlayerId !== playerId && target.location !== player.location) {
     throw new Error(`${targetPlayerId} must be nearby ${playerId} to use Portable House on them`);
   }
-  return { ...state, players: replacePlayer(state.players, { ...target, pendingWeatherImmuneUntilNextTurn: true }) };
+  const players = replacePlayer(state.players, spendLootUse(player, 'Layonardo'));
+  return { ...state, players: replacePlayer(players, { ...getPlayer(players, targetPlayerId), pendingWeatherImmuneUntilNextTurn: true }) };
 }
 
 // Snow's "if in last phase, you may make exchanges during any turn" —

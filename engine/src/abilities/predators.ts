@@ -3,7 +3,7 @@
 // is the one single-use, player-activated Loot Drop among these — its
 // grant already works (phase 4's lootDrops tracking); activating it is
 // deferred to phase 7's held-effect-playing mechanism.
-import { Stage, rollDie, CombatContext, RNG, CombatStageResult } from '../types.js';
+import { PlayerState, Stage, rollDie, CombatContext, RNG, CombatStageResult } from '../types.js';
 import { loadGrubCards, parseIntField } from '../data.js';
 import { activeWeatherName } from './weather.js';
 import { peekRollIntercept } from './chickens.js';
@@ -302,8 +302,11 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
   },
 };
 
+// Every Loot Drop printed "(multi-use)" can be used this many times per game.
+const MULTI_USE_LIMIT = 3;
+
 export const PREDATOR_LOOT: Record<string, PredatorLoot> = {
-  'Hens Gruber': { returnAttackReduction: 1 }, // Bandit Mask (multi-use, passive)
+  'Hens Gruber': { returnAttackReduction: 1, maxUses: MULTI_USE_LIMIT }, // Bandit Mask (passive; an attack it softens spends a use)
   'Shere Corn': { permanentMaxHealthBonus: 1 }, // Signature Cloak
   'Ursula Bone': { permanentAttackBonus: 1 }, // Brass Knuckles
   Eggsmeralda: { stash: { resource: 'egg', startingAmount: 3 } }, // Egg Stash
@@ -312,11 +315,24 @@ export const PREDATOR_LOOT: Record<string, PredatorLoot> = {
   'Professor Moltiarty': { activatableAttackReduction: { amount: 1 } }, // Gas Mask
   'Owl Coopone': { neverMissesAttacks: true }, // Monocle
   Chicksune: { rerollPredatorEffectKeepBest: true }, // Fox's Staff
-  Coopella: { everyoneAtLocationRefreshExtraAction: true }, // Chamberstick
-  "Hendel's Mother": { freeDrawBonusCardForSelfOrTeammate: true }, // Cave Hoard
-  'Chew Bawka': { healEveryoneAtLocation: 1 }, // Healing Poultice
-  'Weasma and Clawnk': { freeMoveForSelfOrNearby: true }, // Secret Tunnels
+  Coopella: { everyoneAtLocationRefreshExtraAction: true, maxUses: MULTI_USE_LIMIT }, // Chamberstick
+  "Hendel's Mother": { freeDrawBonusCardForSelfOrTeammate: true, maxUses: MULTI_USE_LIMIT }, // Cave Hoard
+  'Chew Bawka': { healEveryoneAtLocation: 1, maxUses: MULTI_USE_LIMIT }, // Healing Poultice
+  'Weasma and Clawnk': { freeMoveForSelfOrNearby: true, maxUses: MULTI_USE_LIMIT }, // Secret Tunnels
   'Sheriff of Rottingham': { dungeonKeys: true }, // Dungeon Keys
   'Gravekeeper Fowl': { selfRevive: true }, // Gravekeeper's Light
-  Layonardo: { grantsWeatherImmunityForTurn: true }, // Portable House
+  Layonardo: { grantsWeatherImmunityForTurn: true, maxUses: MULTI_USE_LIMIT }, // Portable House
 };
+
+// Uses left on a held Loot Drop. A multi-use card with no counter is
+// untouched: it was dealt at setup, or won in a game saved before the limit.
+export function lootUsesLeft(player: Pick<PlayerState, 'lootDrops' | 'lootCharges'>, predatorName: string): number {
+  if (!player.lootDrops.includes(predatorName)) return 0;
+  return player.lootCharges?.[predatorName] ?? PREDATOR_LOOT[predatorName]?.maxUses ?? 0;
+}
+
+export function spendLootUse(player: PlayerState, predatorName: string): PlayerState {
+  const left = lootUsesLeft(player, predatorName);
+  if (left < 1) throw new Error(`${predatorName}'s Loot Drop has no uses left`);
+  return { ...player, lootCharges: { ...player.lootCharges, [predatorName]: left - 1 } };
+}

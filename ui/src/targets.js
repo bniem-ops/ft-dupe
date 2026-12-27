@@ -1,6 +1,6 @@
 // What there is to know about something you can attack, for both the phone's
 // and the computer's attack screens.
-import { attackCostFor, findPredator, getActiveChickenAbilities, loadGrubCards, maxAttackStrengthFor, parseIntField, PREDATOR_LOOT } from './engine.js';
+import { attackCostFor, findPredator, getActiveChickenAbilities, loadGrubCards, lootUsesLeft, maxAttackStrengthFor, parseIntField, PREDATOR_LOOT } from './engine.js';
 import { predatorImagePath } from './predatorArt.js';
 import { grubImagePath } from './grubArt.js';
 import { cleanEffectText } from './combatSteps.js';
@@ -49,7 +49,7 @@ export function readTarget(state, type, id) {
 export function biteOn(player, target) {
   if ((player.pendingDodgeNextAttack || player.pendingReflectReturnAttack) && target.name !== 'Owl Coopone') return 0;
   const passive = getActiveChickenAbilities(player.chickenName, player.stage).reduce((sum, a) => sum + (a.returnAttackReduction ?? 0), 0);
-  const loot = player.lootDrops.reduce((sum, name) => sum + (PREDATOR_LOOT[name]?.returnAttackReduction ?? 0), 0);
+  const loot = [...new Set(player.lootDrops)].reduce((sum, name) => sum + (lootUsesLeft(player, name) > 0 ? (PREDATOR_LOOT[name]?.returnAttackReduction ?? 0) : 0), 0);
   return Math.max(0, target.bite - passive - loot - player.pendingIncomingDamageReduction);
 }
 
