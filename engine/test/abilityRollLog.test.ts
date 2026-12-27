@@ -48,7 +48,11 @@ test('Ladybug logs each of its three dice', () => {
 });
 
 test('an attack logs Roly Poly and Berserker rolls, with what was healed', () => {
-  const s = ready('Beowing', [3], { permanentReturnAttackReductionRoll: { threshold: 4, amount: 1 } });
+  // The upgrade is given both ways it can be stored, as a mark on the player
+  // and as the held card itself, so this only tests the roll.
+  const cardId = loadGrubCards().findIndex((g) => g.name === 'Roly Poly');
+  const mark: object = { permanentReturnAttackReductionRoll: { threshold: 4, amount: 1 } };
+  const s = ready('Beowing', [3], { grubHand: [{ cardId, currentHealth: 2, rewardUsed: true }], ...mark });
   const target = s.predators.find((p) => p.name === 'Eggsmeralda')!;
   const at = { ...s, players: s.players.map((p) => ({ ...p, location: target.location })) };
   const after = applyAction(at, { type: 'attack', playerId: 'p1', targetType: 'predator', targetId: target.name, attackStrength: 1 });
