@@ -405,6 +405,12 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
   useEffect(() => {
     if (armedCardId) promptRef.current?.scrollIntoView({ block: 'nearest' });
   }, [armedCardId]);
+  // The free move shows up at the top of the panel, but the card that grants
+  // it is played from the bottom.
+  const freeMoveRef = useRef(null);
+  useEffect(() => {
+    if (player.pendingFreeMove) freeMoveRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [player.pendingFreeMove]);
 
   const pendingBlock = html`
     <${PersonalWeather} state=${state} player=${player} />
@@ -426,7 +432,7 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
     </div>`}
     ${canAct &&
     player.pendingFreeMove &&
-    html`<div class="dock-pending">
+    html`<div ref=${freeMoveRef} class="dock-pending">
       <button
         type="button"
         onClick=${() =>

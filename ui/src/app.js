@@ -1108,6 +1108,9 @@ function App() {
     if (pendingPick?.type === 'move' || pendingPick?.type === 'place') {
       const free = pendingPick.type === 'place';
       const mover = gameState.players.find((p) => p.id === (free ? pendingPick.moverId : pendingPick.playerId));
+      // Weather stops Move actions, including the free one from a Bonus Card.
+      // Other free relocations, like Secret Tunnels, ignore it.
+      const weatherStops = !free || pendingPick.action.type === 'useFreeMoveGrant';
       const shut = (place) => {
         const weather = shutBy(gameState, mover, place);
         return weather && (mover.location === 'Coop' ? `You can’t leave the Coop while ${weather} lasts.` : `You can’t go to ${place} while ${weather} lasts.`);
@@ -1116,7 +1119,7 @@ function App() {
         ask: { title: free ? pendingPick.title : 'Where to?', sub: free ? pendingPick.sub : 'Click a place. It takes 1 action.', onCancel: cancel },
         placePick: {
           from: mover.location,
-          closed: free ? undefined : shut, // weather only stops the Move action itself
+          closed: weatherStops ? shut : undefined,
           onPick: (destination) => {
             dispatch(free ? { ...pendingPick.action, destination } : { type: 'move', playerId: mover.id, destination });
             cancel();

@@ -168,3 +168,33 @@ test('"Move everyone for free": grants every alive player a free Move', () => {
 
   assert.throws(() => useFreeMoveGrant(moved, 'p2', 'Golden Gables')); // already spent
 });
+
+test('"Move everyone for free": the player who plays it gets a free Move too', () => {
+  const state = createGame(baseConfig());
+  const cardIndex = loadBonusCards().findIndex((c) => c.shorthand === 'Move everyone for free');
+  const granted = playBonusCard(withPlayer(state, 'p1', { bonusCardHand: [cardIndex] }), 'p1', 0);
+  const moved = useFreeMoveGrant(granted, 'p1', 'Grit Stones');
+  const p1 = moved.players.find((p) => p.id === 'p1')!;
+  assert.equal(p1.location, 'Grit Stones');
+  assert.equal(p1.pendingFreeMove, false);
+  assert.equal(moved.actionsRemainingThisTurn, state.actionsRemainingThisTurn);
+});
+
+test('"Move everyone for free": weather and status effects stop it like a normal Move, and the free Move is kept', () => {
+  const state = createGame(baseConfig());
+  const freezing: GameState = {
+    ...withPlayer(state, 'p1', { location: 'Coop', pendingFreeMove: true }),
+    weather: { ...state.weather, active: { season: 'Spring', cardIndex: 1 } },
+  };
+  assert.throws(() => useFreeMoveGrant(freezing, 'p1', 'Grit Stones'), /Cannot leave the Coop right now/);
+  assert.equal(freezing.players.find((p) => p.id === 'p1')!.pendingFreeMove, true);
+
+  const heatWave: GameState = {
+    ...withPlayer(state, 'p1', { location: 'Grit Stones', pendingFreeMove: true }),
+    weather: { ...state.weather, active: { season: 'Summer', cardIndex: 5 } },
+  };
+  assert.throws(() => useFreeMoveGrant(heatWave, 'p1', 'Coop'), /Coop cannot be entered right now/);
+
+  const stuck = withPlayer(state, 'p1', { location: 'Coop', pendingFreeMove: true, statusEffectsUntilNextEggExchange: ['cannotLeaveLocation'] });
+  assert.throws(() => useFreeMoveGrant(stuck, 'p1', 'Grit Stones'), /cannot leave/);
+});

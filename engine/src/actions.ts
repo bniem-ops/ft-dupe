@@ -234,7 +234,15 @@ export function completeRevival(state: GameState, playerId: string, chickenName:
 }
 
 export function move(state: GameState, playerId: string, destination: Location): GameState {
-  const player = assertCanAct(state, playerId);
+  assertCanAct(state, playerId);
+  const moved = resolveMove(state, playerId, destination);
+  return { ...moved, actionsRemainingThisTurn: moved.actionsRemainingThisTurn - 1 };
+}
+
+// Everything a Move does except its action cost, so a free Move ("Move
+// everyone for free") follows the same rules as a paid one.
+function resolveMove(state: GameState, playerId: string, destination: Location): GameState {
+  const player = requireAlive(state, playerId);
   if (destination !== player.location && player.statusEffectsUntilNextEggExchange.includes('cannotLeaveLocation')) {
     throw new Error(`${playerId} cannot leave ${player.location} until the next Egg Exchange`);
   }
@@ -250,7 +258,7 @@ export function move(state: GameState, playerId: string, destination: Location):
   if (weather?.forcesCoopLockdown && destination !== 'Coop' && !weatherImmune) {
     throw new Error(`Cannot leave the Coop right now (${activeWeatherName(state, playerId)})`);
   }
-  const afterMove = withPlayer(state, { ...player, location: destination });
+  const afterMove: GameState = { ...state, players: replacePlayer(state.players, { ...player, location: destination }) };
 
   // Gravekeeper Fowl S1/S2: "Cannot be attacked on the day a player moves
   // into his area" — arms for the rest of today, reset in advanceDay.
@@ -884,7 +892,8 @@ export function attackDiscardedGrub(
 export function useFreeMoveGrant(state: GameState, playerId: string, destination: Location): GameState {
   const player = requireAlive(state, playerId);
   if (!player.pendingFreeMove) throw new Error(`${playerId} has no free Move available`);
-  return { ...state, players: replacePlayer(state.players, { ...player, location: destination, pendingFreeMove: false }) };
+  const moved = resolveMove(state, playerId, destination);
+  return { ...moved, players: replacePlayer(moved.players, { ...getPlayer(moved.players, playerId), pendingFreeMove: false }) };
 }
 
 // Weasma and Clawnk: "pick your destination" — resolves a pending forced
@@ -1305,6 +1314,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
 
   if (effect.grantsFreeMoveToEveryone) {
     players = players.map((p) => (p.alive ? { ...p, pendingFreeMove: true } : p));
+    player = { ...player, pendingFreeMove: true }; // the caster too: `player` overwrites their entry below
   }
 
   if (effect.grantsInsideActionsOutsideForTurn) {
@@ -1349,6 +1359,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
   if (effect.drawsNewWeatherCard) {
     const redrawn = redrawWeatherCard({ ...state, players: replacePlayer(players, player) });
     players = redrawn.players;
+    player = getPlayer(players, playerId); // the new weather may have moved them or dealt them a card
     weather = redrawn.weather;
   }
 
@@ -1367,6 +1378,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
     } else {
       const redrawn = redrawWeatherCard({ ...state, players: replacePlayer(players, player) });
       players = redrawn.players;
+      player = getPlayer(players, playerId); // the new weather may have moved them or dealt them a card
       weather = redrawn.weather;
     }
   }

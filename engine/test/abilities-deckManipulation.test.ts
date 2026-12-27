@@ -116,6 +116,19 @@ test('"Draw new weather" Bonus Card redraws on demand', () => {
   assert.notDeepEqual(result.weather.active, state.weather.active);
 });
 
+test('"Draw new weather": the new weather also reaches the player who played the card', () => {
+  const state = createGame(baseConfig());
+  const cardIndex = loadBonusCards().findIndex((c) => c.shorthand === 'Draw new weather');
+  const drawing = (season: 'Spring', next: number[]) => {
+    const s = withPlayer(state, 'p1', { bonusCardHand: [cardIndex], location: 'Grit Stones' });
+    return playBonusCard({ ...s, season, weather: { ...s.weather, seasonDecks: { ...s.weather.seasonDecks, [season]: next } } }, 'p1', 0);
+  };
+  const p1 = (s: GameState) => s.players.find((p) => p.id === 'p1')!;
+
+  assert.equal(p1(drawing('Spring', [1, 2])).location, 'Coop'); // Freezing sends everyone in
+  assert.equal(p1(drawing('Spring', [1, 2])).bonusCardHand.length, 0); // still spent
+});
+
 test('Tomb Raider: attacks a Grub sitting in the discard pile, transferring it to hand on a kill', () => {
   const config = baseConfig({ players: [{ id: 'p1', chickenName: 'Eggatha Christie' }, { id: 'p2', chickenName: 'Shellock Holmes' }] });
   const state = createGame(config);
