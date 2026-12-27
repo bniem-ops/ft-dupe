@@ -1377,9 +1377,13 @@
   margin: auto 0;
 }
 
+/* flex: none, or a tall card is squeezed to fit and its buttons cut off
+   instead of the space around it scrolling. */
 .mp-card {
+  flex: none;
   border-radius: 18px;
   overflow: hidden;
+  overflow: clip; /* unlike hidden, lets the button below stick */
   background: #f3efe4;
   color: #3a2c1a;
   box-shadow: 0 12px 26px rgba(10, 6, 3, 0.5);
@@ -1420,6 +1424,26 @@
 .mp-card .mp-main:disabled {
   background: #d9cdb2;
   color: #6d5b43;
+}
+
+/* A card's one button stays in view while the rest scrolls behind it, hidden
+   by the wide shadow in the card's color. */
+.mp-card .mp-chips ~ .mp-main,
+.mp-card .mp-main:only-of-type {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 3px 0 #8f6322, 0 14px 0 20px #f3efe4;
+}
+
+.mp-card .mp-chips ~ .mp-main:disabled,
+.mp-card .mp-main:only-of-type:disabled {
+  box-shadow: 0 14px 0 20px #f3efe4;
+}
+
+.mp-card .mp-second {
+  position: relative;
+  z-index: 2; /* over that shadow */
 }
 
 .mp-always {
