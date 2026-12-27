@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards, seasonCardList } from '../../engine/dist/src/index.js';
+import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards } from '../../engine/dist/src/index.js';
 import { readStep, findSmallMoves, pendingGains, dieCaption, productionResult } from '../src/smallMoves.js';
+import { seasonCardList } from '../../engine/dist/src/index.js'; // for the weather in the dice tests
 
 const newGame = () => {
   const s = createGame({
