@@ -564,7 +564,11 @@
     top: 28px;
   }
   .rail-resources {
-    height: 36px;
+    height: 38px;
+  }
+  .rail-resource-tile .rail-resource-value {
+    font-size: 15px;
+    line-height: 1;
   }
   .rail-scroll-body {
     min-height: 242px;

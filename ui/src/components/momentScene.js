@@ -7,6 +7,7 @@
 // Every element is laid out in its final position and animates *into* it
 // after `--at` milliseconds, so with motion reduced the finished picture is
 // simply there.
+import { Campfire } from './campfire.js';
 import { html } from 'htm/preact';
 import { Icon } from './icons.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -266,7 +267,7 @@ function Season({ moment }) {
         )}
       </div>
     `}
-    <div class="ms-chip" style=${at(GROWN_AT + 1900)}><span class="lu-icon"><${Icon} name="extra" size=${22} /></span><span>Extra Action Tokens are back for everyone</span></div>
+    <div class="ms-chip" style=${at(GROWN_AT + 1900)}><${Campfire} lit size=${28} /><span>Extra Action Tokens are back for everyone</span></div>
   `;
 }
 

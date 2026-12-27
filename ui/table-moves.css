@@ -1,4 +1,4 @@
-/* Pieces moving on the table (tableMoves.js), and the bowl and nest they
+/* Pieces moving on the table (tableMoves.js), and the food and nest they
    move between. Everything here is drawn over the board and lets taps
    through. Flight paths are in tableMoves.js; this is only what things look
    like. */
@@ -17,19 +17,15 @@
   will-change: transform;
 }
 
-.grain {
+.food-piece {
   display: block;
-  width: 11px;
-  height: 14px;
-  border-radius: 50% 50% 46% 46% / 72% 72% 34% 34%;
-  background: radial-gradient(circle at 36% 38%, #fff3b8 0 12%, #f0b93a 42%, #b06f16 96%);
-  box-shadow: 0 1px 2px rgba(20, 13, 6, 0.5);
+  flex: none;
 }
 
-.piece.is-grain .grain {
-  width: 17px;
-  height: 21px;
-  box-shadow: 0 3px 6px rgba(20, 13, 6, 0.5);
+.piece.is-food .food-piece {
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 3px 4px rgba(20, 13, 6, 0.5));
 }
 
 .piece.is-egg {
@@ -204,7 +200,7 @@
   color: var(--gs-ochre);
 }
 
-/* --- What you have: a bowl of grain, a nest of eggs --- */
+/* --- What you have: bugs and mice, a nest of eggs --- */
 .rail-store {
   position: relative;
   display: flex;
@@ -221,11 +217,25 @@
   margin: 0 -2px;
 }
 
-.rail-store .grain {
-  margin: 0 -1px;
+.rail-store.is-food {
+  flex-wrap: wrap-reverse;
+  align-content: center;
+  height: 36px;
+  padding: 0;
 }
 
-.rail-store > :nth-child(even):not(.rail-store-front) {
+.rail-store .food-piece {
+  width: 21px;
+  height: 21px;
+  margin: -1.5px -1px;
+}
+
+.rail-store .food-piece:only-child {
+  width: 30px;
+  height: 30px;
+}
+
+.rail-store.is-eggs > :nth-child(even):not(.rail-store-front) {
   margin-bottom: 4px;
 }
 
@@ -244,10 +254,6 @@
     repeating-linear-gradient(17deg, rgba(74, 44, 18, 0.55) 0 1.5px, transparent 1.5px 5px),
     repeating-linear-gradient(-21deg, rgba(255, 232, 170, 0.5) 0 1px, transparent 1px 6px),
     linear-gradient(180deg, #c99a4d, #7d5524);
-}
-
-.rail-store.is-food .rail-store-front {
-  background: linear-gradient(180deg, #b8653f, #7a3a22);
 }
 
 @media (max-width: 900px) {

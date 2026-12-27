@@ -1,4 +1,5 @@
 import { html } from 'htm/preact';
+import { Campfire } from './campfire.js';
 import { Icon } from './icons.js';
 import { useState } from 'preact/hooks';
 import {
@@ -387,7 +388,7 @@ export function ActionBar({ state, player, dispatch, onRefuse, pendingPick, setP
           !player.extraActionTokenAvailable &&
           player.eggs >= 1 &&
           html`<button type="button" class="rail-action-btn" onClick=${() => dispatch({ type: 'refreshExtraActionToken', playerId: player.id })}>
-            <span class="rail-action-icon"><${Icon} name="extra" size=${18} /></span>
+            <span class="rail-action-icon"><${Campfire} lit size=${22} /></span>
             <span>Refresh Token (1 egg — Nobility)</span>
           </button>`}
           ${player.chickenName === 'Cumberbill Rockefeather' &&

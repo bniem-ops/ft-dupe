@@ -37,7 +37,7 @@ export function HowToPlay({ onClose }) {
             <div class="dossier-flavor-text">
               At the start of your turn you get <b>Production</b>: Chicks get 1 free food; leveled-up chickens roll
               for a chance at an egg instead. Then take <b>2 actions</b> (you can repeat the same one, and some
-              cards/weather/the once-per-season Extra Action Token give you more). Bonus Cards and Grub Cards don't
+              cards/weather/the once-per-season Extra Action Token, the campfire, give you more). Bonus Cards and Grub Cards don't
               cost an action and can be played any time — including on someone else's turn.
             </div>
             <table class="howto-table">

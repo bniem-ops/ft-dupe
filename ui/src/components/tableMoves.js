@@ -64,7 +64,7 @@ function piece(className, inner = '') {
   return el;
 }
 const eggPiece = () => piece('is-egg', '<svg viewBox="0 0 100 130"><use href="#egg"/></svg>');
-const grainPiece = () => piece('is-grain', '<span class="grain"></span>');
+const foodPiece = () => piece('is-food', `<svg class="food-piece"><use href="#food-${Math.floor(Math.random() * 4)}"></use></svg>`);
 
 // Always two-sided. `name` null leaves the front blank, for a card whose
 // face isn't this player's business.
@@ -295,7 +295,7 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
       }
       const isEgg = what === 'eggs';
       const icon = { eggs: 'egg', food: 'food', meals: 'meal' }[what];
-      const done = toss(amount, isEgg ? eggPiece : grainPiece, fromEl, toEl, leaves, {
+      const done = toss(amount, isEgg ? eggPiece : foodPiece, fromEl, toEl, leaves, {
         sound: isEgg ? 'egg' : 'grain',
         spin: isEgg ? 40 : 300,
         landed: (share) => deliver(playerId, what, share),
@@ -307,7 +307,7 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
       const fromEl = findOf(what, playerId);
       const toEl = to === 'bonusDeck' ? find('bonusDeck') : findOf(to, playerId);
       if (!fromEl || !toEl) return;
-      const make = what === 'eggs' ? eggPiece : grainPiece;
+      const make = what === 'eggs' ? eggPiece : foodPiece;
       if (fromEl === toEl) {
         // A teammate with no bowl on this screen: just show them eating.
         if (what === 'food') peck(playerId, start);
@@ -315,7 +315,7 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
         // Eggs go to the middle of the board and come back as food.
         const market = find('board');
         const there = toss(amount, make, fromEl, market, start, { sound: 'egg', spin: 40 });
-        const back = toss(buys, grainPiece, market, toEl, there + 80, { sound: 'grain', spin: 300, landed: (share) => deliver(playerId, 'food', share) });
+        const back = toss(buys, foodPiece, market, toEl, there + 80, { sound: 'grain', spin: 300, landed: (share) => deliver(playerId, 'food', share) });
         pop(toEl, `+${buys}`, 'good', back, 'food');
         return;
       }

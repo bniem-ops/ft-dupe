@@ -1,5 +1,6 @@
 import { html } from 'htm/preact';
 import { Icon } from './icons.js';
+import { Campfire } from './campfire.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   findChicken,
@@ -276,16 +277,16 @@ function MealCounterStrip({ mealCounter, mealsToNext, spot }) {
   `;
 }
 
-// What a player has, as things rather than a number: eggs in a nest, grain in
-// a bowl. Past a handful the pile stops growing and the number takes over.
+// What a player has, as things rather than a number: eggs in a nest, food
+// as bugs and mice. Past a handful the pile stops growing and the number takes over.
 const STORE_SHOWS = 5;
 function Store({ kind, count }) {
   return html`
     <span class=${`rail-store is-${kind}`} aria-hidden="true">
       ${Array.from({ length: Math.min(count, STORE_SHOWS) }, (_, i) =>
-        kind === 'eggs' ? html`<${Egg} key=${i} />` : html`<span key=${i} class="grain"></span>`,
+        kind === 'eggs' ? html`<${Egg} key=${i} />` : html`<svg key=${i} class="food-piece"><use href=${`#food-${i % 4}`} /></svg>`,
       )}
-      <span class="rail-store-front"></span>
+      ${kind === 'eggs' && html`<span class="rail-store-front"></span>`}
     </span>
   `;
 }
@@ -354,8 +355,8 @@ export function Teammate({ player, state, displayName, onClose }) {
       <button type="button" class="panel-close" aria-label="Close" onClick=${onClose}><${Icon} name="close" size=${16} /></button>
       <div class="teammate-body">
         <div class="teammate-facts">
-          <${Icon} name="pin" size=${14} /> ${player.location} · <${Icon} name="claws" size=${14} /> ${player.attackStrength} · ${mealsToNext ? `${player.mealCounter} of ${mealsToNext} meals` : 'fully grown'} ·${' '}
-          <${Icon} name="extra" size=${14} /> ${player.extraActionTokenAvailable ? 'extra action ready' : 'extra action spent'}
+          <${Icon} name="pin" size=${14} /> ${player.location} · <${Icon} name="claws" size=${14} /> attack ${player.attackStrength} · ${mealsToNext ? `${player.mealCounter} of ${mealsToNext} meals` : 'fully grown'} ·${' '}
+          <${Campfire} lit=${player.extraActionTokenAvailable} size=${20} /> ${player.extraActionTokenAvailable ? 'extra action ready' : 'extra action spent'}
         </div>
         <${PersonalWeather} state=${state} player=${player} />
         <${AbilityCards} player=${player} hereLabel=${`${displayName} is here`} />
@@ -673,7 +674,7 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
         <${Hearts} health=${shown.health} maxHealth=${player.maxHealth} onArt=${true} spot=${`hearts:${player.id}`} />
       <//>
       <div class="rail-hero-badges">
-        <span class="rail-badge rail-badge-strength"><${Icon} name="claws" size=${15} /> ${player.attackStrength}</span>
+        <span class="rail-badge rail-badge-strength" title="The most health one attack can take off"><${Icon} name="claws" size=${15} /> Attack ${player.attackStrength}</span>
         <span class="rail-badge rail-badge-stage">Stage ${player.stage}</span>
       </div>
 
@@ -695,8 +696,8 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
           disabled=${!canActAsTurnPlayer || !currentPlayer.extraActionTokenAvailable}
           onClick=${onUseExtraAction}
         >
-          <span class="rail-resource-value"><${Icon} name="extra" size=${20} /></span>
-          <span class="rail-resource-label">${currentPlayer.extraActionTokenAvailable ? 'Extra' : 'Spent'}</span>
+          <${Campfire} lit=${currentPlayer.extraActionTokenAvailable} />
+          <span class="rail-resource-label">${currentPlayer.extraActionTokenAvailable ? 'Extra action' : 'Extra action used'}</span>
         </button>
       </div>
 

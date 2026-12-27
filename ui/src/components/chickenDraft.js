@@ -51,7 +51,7 @@ function StageRow({ name, stage }) {
           .map((a, i) => html`<p key=${i} class="bird-ability">${a.name && html`<b>${a.name}.</b>${' '}`}${a.text}${/[.!?]$/.test(a.text) ? '' : '.'}</p>`)}
         <div class="bird-stats">
           <span class="bird-stat" aria-label=${`${stage.health ?? '?'} health`}><${Icon} name="heart" size=${16} color="var(--gs-heart)" /><b>${stage.health ?? '?'}</b></span>
-          <span class="bird-stat" aria-label=${`Attack ${stage.attackStrength ?? '?'}`}><${Icon} name="claws" size=${16} /><b>${stage.attackStrength ?? '?'}</b></span>
+          <span class="bird-stat" aria-label=${`Attack ${stage.attackStrength ?? '?'}`}><${Icon} name="claws" size=${16} /><b>${stage.attackStrength ?? '?'}</b> attack</span>
           <${Production} production=${stage.production} />
         </div>
       </div>
@@ -131,7 +131,7 @@ function PredatorsStrip({ predators, phone }) {
             <div>
               <div class="draft-predator-name">
                 <span>${name}</span>
-                <span class="bird-stat" aria-label=${`Hits back for ${stage?.returnAttack ?? '?'}`}><${Icon} name="claws" size=${16} /><b>${stage?.returnAttack ?? '?'}</b></span>
+                <span class="bird-stat" aria-label=${`Hits back for ${stage?.returnAttack ?? '?'}`}><${Icon} name="claws" size=${16} />hits back <b>${stage?.returnAttack ?? '?'}</b></span>
               </div>
               ${stage?.effect && html`<p>${cleanEffectText(stage.effect)}</p>`}
             </div>

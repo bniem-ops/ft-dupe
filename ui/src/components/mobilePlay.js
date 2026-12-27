@@ -7,6 +7,7 @@
 //
 // What's shown follows myPlayer, this device's own seat, so a teammate's
 // turn never looks like yours. Actions belong to currentPlayer.
+import { Campfire } from './campfire.js';
 import { html } from 'htm/preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -286,7 +287,7 @@ function Stats({ player, extraAction }) {
       <span data-spot=${`food:${player.id}`} aria-label="Food"><${Icon} name="food" color="#e0bd6a" />${shown.food}</span>
       <span data-spot=${`eggs:${player.id}`} aria-label="Eggs"><${Icon} name="egg" color="#f3e4cb" />${shown.eggs}</span>
       <span data-spot=${`meals:${player.id}`} aria-label="Meals until you grow"><${Icon} name="meal" color="#a8c98e" />${mealsToNext ? `${player.mealCounter}/${mealsToNext}` : 'grown'}</span>
-      ${extraAction && html`<button type="button" class="mp-extra" onClick=${extraAction}>+1 action</button>`}
+      ${extraAction && html`<button type="button" class="mp-extra" onClick=${extraAction}><${Campfire} lit size=${26} />+1 action</button>`}
     </div>
   `;
 }
@@ -386,7 +387,7 @@ function Chicken({ player, name, mine, specials, onBack }) {
             <${StatLine} player=${player} />
             <span>Hits for up to ${player.attackStrength}</span>
             <span>${mealsToNext ? `${player.mealCounter} of ${plural(mealsToNext, 'meal')} to grow` : 'Fully grown'}</span>
-            <span>${player.extraActionTokenAvailable ? 'Extra action ready' : 'Extra action used this season'}</span>
+            <span class="mp-token"><${Campfire} lit=${player.extraActionTokenAvailable} size=${26} />${player.extraActionTokenAvailable ? 'Extra action ready' : 'Extra action used this season'}</span>
             <span>${[plural(player.bonusCardHand.length, 'bonus card'), plural(player.grubHand.length, 'grub'), `${player.lootDrops.length} loot`].join(', ')}</span>
           </div>
         </div>

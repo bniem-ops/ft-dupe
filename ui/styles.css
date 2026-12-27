@@ -542,7 +542,7 @@ details {
 }
 
 .rail-badge-strength {
-  font: 12px var(--font-display);
+  font: 600 13px var(--font-ui);
   color: #f4ecd6;
 }
 
@@ -627,6 +627,9 @@ details {
 .rail-token-btn {
   border-left: 1px solid rgba(240, 227, 196, 0.14);
   cursor: pointer;
+  padding: 0 8px;
+  line-height: 1.15;
+  text-align: left;
 }
 
 .rail-token-btn.is-ready,
@@ -650,6 +653,7 @@ details {
 }
 
 .rail-token-btn:disabled {
+  opacity: 1; /* the fire says whether it is spent; being someone else's turn does not */
   cursor: not-allowed;
 }
 
@@ -733,7 +737,7 @@ details {
   cursor: not-allowed;
 }
 
-.rail-action-btn[aria-disabled='true'] .rail-action-btn.is-wide {
+.rail-action-btn.is-wide {
   grid-column: 1 / -1;
 }
 
@@ -2308,7 +2312,7 @@ details {
    (playtest feedback, 2026-08-23 "make the 8 actions the same size"). */
 .actions-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 6px;
 }
