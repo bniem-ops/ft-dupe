@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/setup.js';
 import { resolveCombat } from '../src/combat.js';
-import { useCaveHoard, useChamberstick, useGasMask, useHealingPoultice, usePortableHouse, useSecretTunnels } from '../src/actions.js';
+import { completeRevival, useCaveHoard, useChamberstick, useGasMask, useHealingPoultice, usePortableHouse, useSecretTunnels } from '../src/actions.js';
 import { grantLootDrop, lootUsesLeft, PREDATOR_LOOT } from '../src/abilities/predators.js';
+import { addMeals } from '../src/leveling.js';
 import { loadPredators } from '../src/data.js';
 import { GameState } from '../src/types.js';
 import { baseConfig, seededRng } from './testHelpers.js';
@@ -103,6 +104,26 @@ test('Loot dealt at the start on difficulty 1 is ready to use', () => {
     });
   }
   assert.deepEqual([...dealt].sort(), Object.keys(PREDATOR_LOOT).sort());
+});
+
+test('Brass Knuckles and Signature Cloak last through levelling up and coming back from the dead', () => {
+  const plain = p1Of(createGame(baseConfig()));
+  const boosted = grantLootDrop(grantLootDrop(plain, 'Ursula Bone'), 'Shere Corn');
+  for (const meals of [5, 50]) {
+    const [without, withLoot] = [addMeals(plain, meals), addMeals(boosted, meals)];
+    assert.ok(without.stage > 1);
+    assert.equal(withLoot.attackStrength, without.attackStrength + 1);
+    assert.equal(withLoot.maxHealth, without.maxHealth + 1);
+    assert.equal(withLoot.health, without.health + 1);
+  }
+  const revive = (player: typeof plain) => {
+    const start = createGame(baseConfig());
+    const dead = { ...player, alive: false, pendingRevivalChoices: ['Atilla the Hen'] };
+    return p1Of(completeRevival({ ...start, players: start.players.map((p) => (p.id === 'p1' ? dead : p)) }, 'p1', 'Atilla the Hen'));
+  };
+  assert.equal(revive(boosted).attackStrength, revive(plain).attackStrength + 1);
+  assert.equal(revive(boosted).maxHealth, revive(plain).maxHealth + 1);
+  assert.equal(revive(boosted).health, revive(boosted).maxHealth);
 });
 
 test('a second copy of a card adds its uses, and using one keeps the other', () => {

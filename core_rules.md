@@ -91,6 +91,8 @@ Other combat notes:
   Grub deck/discard.
 - No hand limit on Grubs. Single-use like Bonus Cards unless stated
   otherwise, playable any time, no action cost.
+- A Grub marked Permanent Upgrade works for as long as you hold it, with
+  nothing to play. The same goes for permanent Loot Drops.
 - One Grub must be discarded (Inside or Outside, player's choice) at the
   end of every day.
 - When both decks are empty, reshuffle the combined discard and redeal into

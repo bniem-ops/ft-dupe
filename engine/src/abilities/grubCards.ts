@@ -9,6 +9,8 @@
 // roll matches. Grub Rewards (17 E, granted on defeat and played later
 // from a player's grubHand) are a separate, later part of phase 7 — see
 // engine/src/combat.ts's defaultTargetEffect for how this is consumed.
+import { PlayerState } from '../types.js';
+import { loadGrubCards, parseIntField } from '../data.js';
 import { PredatorEffect, CardEffect } from './types.js';
 
 export const GRUB_DEFEND_EFFECTS: Record<string, PredatorEffect> = {
@@ -78,3 +80,31 @@ export const GRUB_REWARDS: Record<string, CardEffect> = {
   'Spotted Lanternfly': { pickTargetPlayerNextRollOutcome: true },
   Firefly: { redrawWeatherOrCallEggExchange: true },
 };
+
+// Grub cards marked "Permanent Upgrade" work for as long as they're held,
+// with nothing to play. Lizard isn't one: it only lasts until the weather
+// changes, so its holder still picks the moment.
+export function isHeldUpgrade(effect: CardEffect | undefined): boolean {
+  return !!(
+    effect?.permanentEggProductionBonus ||
+    effect?.permanentReturnAttackReductionRoll ||
+    effect?.permanentNoBonusCardHandLimit ||
+    effect?.permanentTagAlongUnlocked
+  );
+}
+
+// The upgrades a player's held Grubs give right now. An injured Grub gives
+// none (Plots & Ploys: "Can no longer use the effects of injured Grubs").
+export function heldUpgrades(player: Pick<PlayerState, 'grubHand'>) {
+  const effects = player.grubHand.flatMap((held) => {
+    const card = loadGrubCards()[held.cardId];
+    const effect = card?.name ? GRUB_REWARDS[card.name] : undefined;
+    return effect && isHeldUpgrade(effect) && held.currentHealth >= parseIntField(card.health, 0) ? [effect] : [];
+  });
+  return {
+    eggProductionBonus: effects.reduce((sum, e) => sum + (e.permanentEggProductionBonus ?? 0), 0),
+    returnAttackReductionRoll: effects.find((e) => e.permanentReturnAttackReductionRoll)?.permanentReturnAttackReductionRoll ?? null,
+    noBonusCardHandLimit: effects.some((e) => e.permanentNoBonusCardHandLimit),
+    tagAlong: effects.some((e) => e.permanentTagAlongUnlocked),
+  };
+}

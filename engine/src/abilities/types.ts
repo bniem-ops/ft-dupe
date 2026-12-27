@@ -208,8 +208,8 @@ export interface CardEffect {
   rerollNextOwnRoll?: boolean; // pending — pendingRerollNextRoll
   ignoresPredatorRollEffectsNextAttack?: boolean; // Scorpion — pending, pendingIgnorePredatorRoll
   reflectsReturnAttackNextAttack?: boolean; // Wasp Swarm — pending, pendingReflectReturnAttack
-  // Permanent, one-time-patch Grub Rewards (same treatment as phase 6's
-  // permanent Loot Drop stat boosts).
+  // "Permanent Upgrade" Grub Rewards work while the card is held (see
+  // heldUpgrades), except the two that end with the weather.
   permanentEggProductionBonus?: number; // Caterpillar
   permanentReturnAttackReductionRoll?: { threshold: number; amount: number }; // Roly Poly
   permanentNoBonusCardHandLimit?: boolean; // Large Spider

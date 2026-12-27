@@ -337,6 +337,15 @@ export function spendLootUse(player: PlayerState, predatorName: string): PlayerS
   return { ...player, lootCharges: { ...player.lootCharges, [predatorName]: left - 1 } };
 }
 
+// What held Loot adds to a chicken's printed stats, for whenever those are
+// read afresh: on level up and on coming back from the dead.
+export function lootStatBonus(player: Pick<PlayerState, 'lootDrops'>): { attack: number; maxHealth: number } {
+  return {
+    attack: player.lootDrops.reduce((sum, name) => sum + (PREDATOR_LOOT[name]?.permanentAttackBonus ?? 0), 0),
+    maxHealth: player.lootDrops.reduce((sum, name) => sum + (PREDATOR_LOOT[name]?.permanentMaxHealthBonus ?? 0), 0),
+  };
+}
+
 // Hands a player a Loot Drop, ready to use, whether won from a Predator or
 // dealt at setup (difficulty 1). A second copy of a card adds its uses to
 // what's left of the first.

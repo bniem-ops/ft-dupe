@@ -34,7 +34,7 @@ import { bossHealthBonus } from './setup.js';
 import { activeWeatherEffect, redrawWeatherCard } from './abilities/weather.js';
 import { getActiveChickenAbilities, nearbyAuraPredatorRollPenalty, applyRollIntercept, peekRollIntercept } from './abilities/chickens.js';
 import { PREDATOR_EFFECTS, PREDATOR_LOOT, grantLootDrop, lootUsesLeft, spendLootUse } from './abilities/predators.js';
-import { GRUB_DEFEND_EFFECTS } from './abilities/grubCards.js';
+import { GRUB_DEFEND_EFFECTS, heldUpgrades } from './abilities/grubCards.js';
 
 // Coopella's "redraw on Fair/Sunny/Snow" clause — the guaranteed-positive
 // card per season, same mapping setup.ts's setupWeather uses.
@@ -180,8 +180,9 @@ function defaultChickenAbilities(ctx: CombatContext, rng: RNG): CombatStageResul
     result.dodged = true;
     result.reflectReturnAttackToPredator = true;
   }
-  if (ctx.targetType === 'predator' && attacker.permanentReturnAttackReductionRoll) {
-    const { threshold, amount } = attacker.permanentReturnAttackReductionRoll;
+  const reductionRoll = heldUpgrades(attacker).returnAttackReductionRoll;
+  if (ctx.targetType === 'predator' && reductionRoll) {
+    const { threshold, amount } = reductionRoll;
     const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
     if (roll >= threshold) result.returnAttackDelta = (result.returnAttackDelta ?? 0) - amount;
   }
@@ -732,7 +733,7 @@ function applyNotReallyAMiss(state: GameState, attackerId: string): GameState {
 
   if (getActiveChickenAbilities(attacker.chickenName, attacker.stage).some((a) => a.missDrawsBonusCard)) {
     const current = getPlayer(players, attackerId);
-    if (current.permanentNoBonusCardHandLimit || current.bonusCardHand.length < current.bonusCardHandLimit) {
+    if (heldUpgrades(current).noBonusCardHandLimit || current.bonusCardHand.length < current.bonusCardHandLimit) {
       let { drawPile, discard } = bonusDeck;
       if (drawPile.length === 0) {
         drawPile = [...discard];

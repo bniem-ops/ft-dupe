@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards } from '../../engine/dist/src/index.js';
+import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards, loadGrubCards } from '../../engine/dist/src/index.js';
 import { readStep, findSmallMoves, pendingGains, dieCaption, productionResult } from '../src/smallMoves.js';
 
 const newGame = () => {
@@ -73,7 +73,7 @@ test('two production dice are both shown, with every egg they gave', () => {
   assert.deepEqual(roll([4, 5]).brief, ['die', 'gain eggs 2 die']);
   assert.equal(roll([4, 5]).result, '2 eggs!');
   assert.equal(roll([1, 2]).result, 'No egg');
-  assert.equal(roll([2, 1], { permanentEggProductionBonus: 1 }).result, 'An egg! (+1 bonus)');
+  assert.equal(roll([2, 1], { grubHand: [{ cardId: loadGrubCards().findIndex((c) => c.name === 'Caterpillar'), currentHealth: 2, rewardUsed: false }] }).result, 'An egg! (+1 bonus)');
 });
 
 test('a production roll logged before every die was kept still reads', () => {

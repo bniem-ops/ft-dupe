@@ -3,7 +3,7 @@
 // version is the "In Hand" part of playerPanel.js.
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
-import { loadBonusCards, loadGrubCards, findPredator, BONUS_CARD_EFFECTS, GRUB_REWARDS, lootUsesLeft } from '../engine.js';
+import { loadBonusCards, loadGrubCards, findPredator, BONUS_CARD_EFFECTS, GRUB_REWARDS, heldUpgrades, isHeldUpgrade, lootUsesLeft, parseIntField } from '../engine.js';
 import { grubImagePath } from '../grubArt.js';
 import { predatorImagePath } from '../predatorArt.js';
 import { splitLoot } from '../moments.js';
@@ -18,9 +18,17 @@ const TABS = [
   { id: 'loot', label: 'Loot' },
 ];
 
-export const overHandLimit = (player) => !player.permanentNoBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
+export const overHandLimit = (player) => !heldUpgrades(player).noBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
 
 const bonusName = (cardId) => loadBonusCards()[cardId]?.shorthand.replaceAll('->', '→') ?? 'Bonus card';
+
+// A "Permanent Upgrade" Grub works while it's held, unless it was hurt
+// shielding its holder. Any other Grub is used up by playing it.
+function grubStatus(card, held) {
+  const upgrade = isHeldUpgrade(GRUB_REWARDS[card.name]);
+  const hurt = held.currentHealth < parseIntField(card.health, 0);
+  return { alwaysOn: upgrade && !hurt, hurt: upgrade && hurt, used: upgrade ? hurt : held.rewardUsed };
+}
 
 // A Bonus Card or Grub Reward's buttons. With nothing to pick, each way of
 // using it is a button that uses it. Otherwise the button says what it will
@@ -117,7 +125,7 @@ export function MobileCards({ state, dispatch, setPendingPick, player, playerNam
     }),
     grubs: player.grubHand.map((held, i) => {
       const card = loadGrubCards()[held.cardId];
-      return { name: card.name, text: card.reward, art: grubImagePath(card.name), effect: GRUB_REWARDS[card.name], used: held.rewardUsed, play: 'useGrubReward', field: 'grubHandIndex', index: i };
+      return { name: card.name, text: card.reward, art: grubImagePath(card.name), effect: GRUB_REWARDS[card.name], ...grubStatus(card, held), play: 'useGrubReward', field: 'grubHandIndex', index: i };
     }),
     loot: player.lootDrops.map((from) => {
       const { name, text } = splitLoot(findPredator(from).lootDrop);
@@ -128,7 +136,7 @@ export function MobileCards({ state, dispatch, setPendingPick, player, playerNam
   const at = Math.min(picked, mine.length - 1);
   const card = mine[at];
   const sub = {
-    bonus: player.permanentNoBonusCardHandLimit ? 'Hold as many as you like' : `You can hold ${player.bonusCardHandLimit} bonus cards`,
+    bonus: heldUpgrades(player).noBonusCardHandLimit ? 'Hold as many as you like' : `You can hold ${player.bonusCardHandLimit} bonus cards`,
     grubs: 'Hold as many grubs as you like',
     loot: 'You keep loot even if you die',
   }[tab];
@@ -139,6 +147,8 @@ export function MobileCards({ state, dispatch, setPendingPick, player, playerNam
         ? html`<${UseLoot} use=${card.loot} player=${player} others=${others} playerNames=${playerNames} onAct=${act} onPickEnemy=${(type) => arm(type, 'unused', undefined, {})} />`
         : html`<p class="mp-always"><${Icon} name="check" />Always on, nothing to tap${card.loot?.left ? `. ${card.loot.left}` : ''}</p>`;
     }
+    if (card.alwaysOn) return html`<p class="mp-always"><${Icon} name="check" />Always on, nothing to tap</p>`;
+    if (card.hurt) return html`<p class="mp-always">Injured, so it no longer works</p>`;
     if (card.used) return html`<p class="mp-always">Already used</p>`;
     if (!card.effect) return html`<p class="mp-always">This card can’t be played yet</p>`;
     return html`<${UseCard}

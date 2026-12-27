@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import {
   activeWeatherEffect,
   activeWeatherName,
+  heldUpgrades,
   isImmuneToWeather,
   getOwnAndBorrowedAbilities,
   maxAttackStrengthFor,
@@ -95,7 +96,7 @@ function canAdjustForWeather(state, player) {
   );
 }
 
-const mayTagAlong = (player) => player.permanentTagAlongUnlocked || (player.chickenName === 'Wingston Coophill' && player.stage >= 2);
+const mayTagAlong = (player) => heldUpgrades(player).tagAlong || (player.chickenName === 'Wingston Coophill' && player.stage >= 2);
 
 // Per-chicken/situational triggered abilities: not one of the 8 core
 // actions, not a held card. The handoff doc doesn't cover these (they

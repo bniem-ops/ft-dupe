@@ -4,6 +4,7 @@
 // new abilities are granted but interpreting/using them is phase 5.
 import { PlayerState, Stage } from './types.js';
 import { chickenStage, parseIntField } from './data.js';
+import { lootStatBonus } from './abilities/predators.js';
 
 function tryLevelUp(player: PlayerState): PlayerState {
   if (player.stage >= 3) return player;
@@ -13,7 +14,8 @@ function tryLevelUp(player: PlayerState): PlayerState {
 
   const nextStage = (player.stage + 1) as Stage;
   const nextStageData = chickenStage(player.chickenName, nextStage);
-  const newMaxHealth = parseIntField(nextStageData.health, player.maxHealth);
+  const loot = lootStatBonus(player);
+  const newMaxHealth = parseIntField(nextStageData.health, parseIntField(currentStage.health, 1)) + loot.maxHealth;
   const damageTaken = player.maxHealth - player.health;
 
   const leveled: PlayerState = {
@@ -21,7 +23,7 @@ function tryLevelUp(player: PlayerState): PlayerState {
     stage: nextStage,
     maxHealth: newMaxHealth,
     health: Math.max(0, newMaxHealth - damageTaken),
-    attackStrength: parseIntField(nextStageData.attackStrength, player.attackStrength),
+    attackStrength: parseIntField(nextStageData.attackStrength, parseIntField(currentStage.attackStrength, 1)) + loot.attack,
   };
 
   return tryLevelUp(leveled); // in case meals already cover more than one threshold

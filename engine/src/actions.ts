@@ -13,10 +13,10 @@ import {
   nearbyAuraMaxAttackBonus,
   applyRollIntercept,
 } from './abilities/chickens.js';
-import { PREDATOR_LOOT, PREDATOR_EFFECTS, spendLootUse } from './abilities/predators.js';
+import { PREDATOR_LOOT, PREDATOR_EFFECTS, lootStatBonus, spendLootUse } from './abilities/predators.js';
 import { loadBonusCards, loadGrubCards, loadChickens, parseIntField } from './data.js';
 import { BONUS_CARD_EFFECTS } from './abilities/bonusCards.js';
-import { GRUB_REWARDS } from './abilities/grubCards.js';
+import { GRUB_REWARDS, heldUpgrades, isHeldUpgrade } from './abilities/grubCards.js';
 import { CardEffect, Resource } from './abilities/types.js';
 import { baseChickStats } from './setup.js';
 import { shuffle } from './random.js';
@@ -201,7 +201,10 @@ export function completeRevival(state: GameState, playerId: string, chickenName:
     throw new Error(`${chickenName} is not one of ${playerId}'s revival choices`);
   }
 
-  const { health, attackStrength, ability } = baseChickStats(chickenName);
+  const { health: baseHealth, attackStrength: baseAttack, ability } = baseChickStats(chickenName);
+  const loot = lootStatBonus(player); // Loot Drops are kept through death
+  const health = baseHealth + loot.maxHealth;
+  const attackStrength = baseAttack + loot.attack;
   const revived: PlayerState = {
     ...player,
     chickenName,
@@ -603,7 +606,7 @@ export function useSecretTunnels(state: GameState, playerId: string, destination
 export function tagAlong(state: GameState, playerId: string, targetPlayerId: string): GameState {
   const player = requireAlive(state, playerId);
   const hasAbility =
-    getOwnAndBorrowedAbilities(player).some((a) => a.tagAlongUnlocked) || player.permanentTagAlongUnlocked;
+    getOwnAndBorrowedAbilities(player).some((a) => a.tagAlongUnlocked) || heldUpgrades(player).tagAlong;
   if (!hasAbility) throw new Error(`${playerId}'s chicken has no such ability`);
   const target = getPlayer(state.players, targetPlayerId);
   if (target.location === player.location) throw new Error(`${targetPlayerId} hasn't left ${playerId}'s location`);
@@ -741,7 +744,7 @@ export function resolveProductionReveal(
     method = 'adjusted';
   }
 
-  const bonus = player.permanentEggProductionBonus + battleCryBonus;
+  const bonus = heldUpgrades(player).eggProductionBonus + battleCryBonus;
   const gained = roll + bonus >= pending.threshold;
   const cleared = { ...spentPlayer, pendingProductionReveal: null };
   const resolvedPlayer = applyProductionOutcome(state, cleared, gained, pending.eggAmount);
@@ -1295,16 +1298,10 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
   if (effect.ignoresPredatorRollEffectsNextAttack) player = { ...player, pendingIgnorePredatorRoll: true };
   if (effect.reflectsReturnAttackNextAttack) player = { ...player, pendingReflectReturnAttack: true };
 
-  if (effect.permanentEggProductionBonus) {
-    player = { ...player, permanentEggProductionBonus: player.permanentEggProductionBonus + effect.permanentEggProductionBonus };
-  }
-  if (effect.permanentReturnAttackReductionRoll) player = { ...player, permanentReturnAttackReductionRoll: effect.permanentReturnAttackReductionRoll };
-  if (effect.permanentNoBonusCardHandLimit) player = { ...player, permanentNoBonusCardHandLimit: true };
   if (effect.permanentForageBonusUntilNextWeather) {
     player = { ...player, permanentForageBonusUntilNextWeather: player.permanentForageBonusUntilNextWeather + effect.permanentForageBonusUntilNextWeather };
   }
   if (effect.immuneToWeatherUntilNextCard) player = { ...player, permanentWeatherImmuneUntilNextCard: true };
-  if (effect.permanentTagAlongUnlocked) player = { ...player, permanentTagAlongUnlocked: true };
 
   if (effect.grantsFreeMoveToEveryone) {
     players = players.map((p) => (p.alive ? { ...p, pendingFreeMove: true } : p));
@@ -1393,7 +1390,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
 // gained.
 export function discardBonusCard(state: GameState, playerId: string, cardHandIndex: number): GameState {
   const player = requireAlive(state, playerId);
-  if (player.permanentNoBonusCardHandLimit || player.bonusCardHand.length <= player.bonusCardHandLimit) {
+  if (heldUpgrades(player).noBonusCardHandLimit || player.bonusCardHand.length <= player.bonusCardHandLimit) {
     throw new Error(`${playerId} is not over their Bonus Card hand limit`);
   }
   const cardId = player.bonusCardHand[cardHandIndex];
@@ -1434,17 +1431,11 @@ export function useGrubReward(state: GameState, playerId: string, grubHandIndex:
   const effect = grubName ? GRUB_REWARDS[grubName] : undefined;
   if (!effect) throw new Error(`${grubName ?? 'This Grub'}'s Reward is not yet implemented`);
 
-  // Permanent Upgrades stay in hand (marked used, a standing badge of the
-  // passive bonus); every other Reward is single-use and discarded, same
-  // as a Bonus Card.
-  const isPermanent = !!(
-    effect.permanentEggProductionBonus ||
-    effect.permanentReturnAttackReductionRoll ||
-    effect.permanentNoBonusCardHandLimit ||
-    effect.permanentForageBonusUntilNextWeather ||
-    effect.permanentTagAlongUnlocked
-  );
-  const updatedHand = isPermanent
+  if (isHeldUpgrade(effect)) throw new Error(`${grubName} works while it is held, there is nothing to play`);
+
+  // Lizard stays in hand (marked used, a standing badge of its bonus);
+  // every other Reward is single-use and discarded, same as a Bonus Card.
+  const updatedHand = effect.permanentForageBonusUntilNextWeather
     ? player.grubHand.map((h, i) => (i === grubHandIndex ? { ...h, rewardUsed: true } : h))
     : player.grubHand.filter((_, i) => i !== grubHandIndex);
   const withCardHandled: GameState = { ...state, players: replacePlayer(state.players, { ...player, grubHand: updatedHand }) };

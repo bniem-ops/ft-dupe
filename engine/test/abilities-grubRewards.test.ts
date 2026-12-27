@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/setup.js';
-import { useGrubReward, attack, drawCard, forage } from '../src/actions.js';
+import { useGrubReward, attack, drawCard, forage, tagAlong } from '../src/actions.js';
 import { resolveProduction, advanceDay } from '../src/turn.js';
 import { loadGrubCards, parseIntField } from '../src/data.js';
+import { GRUB_REWARDS, isHeldUpgrade } from '../src/abilities/grubCards.js';
 import { GameState } from '../src/types.js';
 import { baseConfig, constantRng } from './testHelpers.js';
 
@@ -91,27 +92,26 @@ test('Praying Mantis: cannot be played to dodge Owl Coopone', () => {
 
 test('Caterpillar: +1 to your egg production rolls (Permanent Upgrade)', () => {
   const state = withGrubReward(createGame(baseConfig()), 'p1', 'Caterpillar');
-  const played = useGrubReward(state, 'p1', 0);
-  let p1 = played.players.find((p) => p.id === 'p1')!;
-  assert.equal(p1.permanentEggProductionBonus, 1);
-  // Reward stays in hand marked used (a standing badge of the permanent upgrade).
-  assert.equal(p1.grubHand.length, 1);
-  assert.equal(p1.grubHand[0].rewardUsed, true);
-  p1 = { ...p1, stage: 2 };
-  const roll3 = resolveProduction(played, p1, constantRng(2 / 6)); // die 3, +1 bonus -> 4, meets threshold
-  assert.ok(roll3.eggs > p1.eggs);
+  assert.throws(() => useGrubReward(state, 'p1', 0), /works while it is held/);
+  const p1 = { ...state.players.find((p) => p.id === 'p1')!, stage: 2 as const };
+  const rollTwo = (player: typeof p1) => resolveProduction(state, player, constantRng(1 / 6)).eggs - player.eggs; // die 2, +1 bonus -> 3, meets the threshold
+  assert.ok(rollTwo(p1) > 0);
+  assert.equal(rollTwo({ ...p1, grubHand: [] }), 0); // gone with the card
+  assert.equal(rollTwo({ ...p1, grubHand: [{ ...p1.grubHand[0], currentHealth: 1 }] }), 0); // injured
+  assert.ok(rollTwo({ ...p1, grubHand: [{ ...p1.grubHand[0], rewardUsed: true }] }) > 0); // played in a game saved before this
 });
 
 test('Roly Poly: when attacking, roll 4-6: Predator return attack -1 (Permanent Upgrade)', () => {
-  let state = withPlayer(withGrubReward(createGame(baseConfig()), 'p1', 'Roly Poly'), 'p1', { food: 5, location: 'Hendred Acre Wood' });
-  const played = useGrubReward(state, 'p1', 0);
-  const before = played.players.find((p) => p.id === 'p1')!.health;
-  const result = attack(played, 'p1', 'predator', 'Eggsmeralda', 1);
-  // Eggsmeralda S1 returnAttack is 1; a permanent -1 roll-based reduction
-  // (rolled via the same seeded rng as everything else) can fully negate
-  // it — just assert it never exceeds the un-reduced amount.
-  const after = result.players.find((p) => p.id === 'p1')!.health;
-  assert.ok(after === before || after === before - 1);
+  const state = withPlayer(withGrubReward(createGame(baseConfig()), 'p1', 'Roly Poly'), 'p1', { food: 5, location: 'Hendred Acre Wood' });
+  const lost = (s: GameState, die: number) => {
+    const rolled = { ...s, config: { ...s.config, rng: constantRng((die - 1) / 6) } };
+    const health = (g: GameState) => g.players.find((p) => p.id === 'p1')!.health;
+    return health(rolled) - health(attack(rolled, 'p1', 'predator', 'Eggsmeralda', 1));
+  };
+  // Eggsmeralda S1 returnAttack is 1.
+  assert.equal(lost(state, 4), 0);
+  assert.equal(lost(state, 3), 1);
+  assert.equal(lost(withPlayer(state, 'p1', { grubHand: [] }), 4), 1);
 });
 
 test('Earthworm: heal up to 3 of a teammate\'s health', () => {
@@ -173,8 +173,7 @@ test('Lizard: Forage produces +1 additional food until the next weather card', (
 
 test('Large Spider: no Bonus Card hand limit (Permanent upgrade)', () => {
   const state = withGrubReward(createGame(baseConfig()), 'p1', 'Large Spider');
-  const played = useGrubReward(state, 'p1', 0);
-  const atLimit = withPlayer(played, 'p1', { bonusCardHand: [0, 1] }); // already at the default limit of 2
+  const atLimit = withPlayer(state, 'p1', { bonusCardHand: [0, 1] }); // already at the default limit of 2
   const result = drawCard(atLimit, 'p1');
   assert.equal(result.players.find((p) => p.id === 'p1')!.bonusCardHand.length, 3);
 });
@@ -189,4 +188,16 @@ test('a single-use Reward is removed from hand after use; using it again throws'
   const result = useGrubReward(state, 'p1', 0);
   assert.equal(result.players.find((p) => p.id === 'p1')!.grubHand.length, 0);
   assert.throws(() => useGrubReward(state, 'p1', 1)); // no card at that index anymore in a fresh call
+});
+
+test('Garden Snail: held, it lets you tag along (Permanent Upgrade)', () => {
+  let state = withGrubReward(createGame(baseConfig()), 'p1', 'Garden Snail');
+  state = withPlayer(state, 'p2', { location: 'Badlands' });
+  assert.equal(tagAlong(state, 'p1', 'p2').players.find((p) => p.id === 'p1')!.location, 'Badlands');
+  assert.throws(() => tagAlong(withPlayer(state, 'p1', { grubHand: [] }), 'p1', 'p2'));
+});
+
+test('exactly the Grubs printed "Permanent Upgrade" work while held', () => {
+  const printed = loadGrubCards().filter((c) => /permanent upgrade/i.test(c.reward ?? '')).map((c) => c.name as string);
+  assert.deepEqual(Object.keys(GRUB_REWARDS).filter((n) => isHeldUpgrade(GRUB_REWARDS[n])).sort(), printed.sort());
 });

@@ -9,6 +9,8 @@ import {
   GRUB_REWARDS,
   PREDATOR_LOOT,
   lootUsesLeft,
+  heldUpgrades,
+  isHeldUpgrade,
   activeWeatherName,
   seasonCardList,
 } from '../engine.js';
@@ -390,7 +392,7 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
   // you can only discard once your hand actually exceeds the limit (never
   // proactively), and it's free. So the control only appears here, not a
   // standing "discard" button next to every card.
-  const overBonusCardHandLimit = !player.permanentNoBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
+  const overBonusCardHandLimit = !heldUpgrades(player).noBonusCardHandLimit && player.bonusCardHand.length > player.bonusCardHandLimit;
 
   const shown = useShownPlayer(player);
   // Keyed `${kind}-${handIndex}` so a Bonus card and a Grub card can never
@@ -513,7 +515,7 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
         key=${key}
         type="button"
         class=${`rail-hand-tile kind-grub ${armedCardId === key ? 'is-armed' : ''}`}
-        disabled=${held.rewardUsed}
+        disabled=${held.rewardUsed && !isHeldUpgrade(effect)}
         onClick=${() => toggleArm(key)}
       >
         <span class="rail-hand-kicker">GRUB</span>
@@ -521,6 +523,18 @@ export function PlayerPanel({ player, state, dispatch, onRefuse, setPendingPick,
       </button>
     `);
     if (armedCardId === key) {
+      if (isHeldUpgrade(effect)) {
+        const working = held.currentHealth >= Number(card.health);
+        armedPrompt.value = html`<div class="rail-play-prompt">
+          <div class="rail-play-prompt-title">${card.name}</div>
+          <div class="rail-play-prompt-body">${card.reward}</div>
+          <span class="ref-text">${working ? 'Always on while you hold it' : 'Injured, so it no longer works'}</span>
+          <div class="rail-play-prompt-buttons">
+            <button type="button" class="rail-play-prompt-cancel" onClick=${() => setArmedCardId(null)}>Close</button>
+          </div>
+        </div>`;
+        return;
+      }
       armedPrompt.value = !canAct
         ? html`<div class="rail-play-prompt"><span class="ref-text">(waiting for ${label}'s device)</span></div>`
         : html`<${RailPlayPrompt}
