@@ -158,7 +158,7 @@ export function CombatScene({ state, outcome, rolls, playerNames, onDone }) {
   // Results stay hidden until the die lands or the blow connects.
   const isBlow = step.kind === 'strike' || step.kind === 'counter';
   const captionTitle = isBlow && !impacted ? '' : step.title;
-  const captionText = impacted || step.kind === 'intro' ? step.text : step.kind === 'roll' ? '…' : '';
+  const captionText = impacted || step.kind === 'intro' ? step.text : step.kind === 'roll' ? step.waiting : '';
 
   return html`
     <div class=${`combat-scene ${ready ? 'is-ready' : ''}`} style=${{ '--pace': factor || 1 }} onClick=${skip}>

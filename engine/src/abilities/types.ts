@@ -101,7 +101,7 @@ export interface ChickenAbility {
   damageMitigation?: { resource: 'bonusCards' | 'eggs'; compute: (incomingDamage: number, spent: number) => number };
 
   // Passive triggers
-  onDamageTaken?: (ctx: AbilityContext, rng: RNG) => number; // Berserker — heal amount
+  onDamageTaken?: (ctx: AbilityContext, rng: RNG) => { heal: number; roll: number }; // Berserker
   onPredatorDefeated?: (ctx: AbilityContext) => { drawBonusCard?: boolean }; // Revenge
   // Just Reward — inert until Tank (H) exists; nothing calls this yet.
   onProtectedTeammate?: (ctx: AbilityContext) => { eggs?: number };
@@ -265,7 +265,7 @@ export interface WeatherEffect {
   onTurnStart?: (
     ctx: AbilityContext,
     rng: RNG,
-  ) => { actionsDelta?: number; discardAndRedrawBonusCard?: boolean; rollIntercepted?: boolean; roll?: number; triggered?: boolean };
+  ) => { actionsDelta?: number; discardAndRedrawBonusCard?: boolean; rollIntercepted?: boolean; roll?: number; triggered?: boolean; triggersOn?: string };
   // Nighttime/Sunny: "once during this phase," not every turn — gated by
   // PlayerState.weatherAdjustmentUsedThisPhase, reset when a new card is drawn.
   turnStartOncePerPhase?: boolean;
@@ -285,6 +285,7 @@ export interface WeatherEffect {
     rollIntercepted?: boolean;
     roll?: number;
     triggered?: boolean;
+    triggersOn?: string;
   }; // Hail/Lightning Storm/Severe Wind — gated by ending Outside, checked by the caller
   onTurnEndRequiresOutside?: boolean;
   onPhaseEnd?: () => { discardAllFood?: boolean }; // Flash Flood — group-wide, no per-player context needed

@@ -189,7 +189,12 @@ function defaultChickenAbilities(ctx: CombatContext, rng: RNG): CombatStageResul
   if (ctx.targetType === 'predator' && attacker.permanentReturnAttackReductionRoll) {
     const { threshold, amount } = attacker.permanentReturnAttackReductionRoll;
     const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
-    if (roll >= threshold) result.returnAttackDelta = (result.returnAttackDelta ?? 0) - amount;
+    const triggered = roll >= threshold;
+    if (triggered) result.returnAttackDelta = (result.returnAttackDelta ?? 0) - amount;
+    result.rollLog = [
+      ...(result.rollLog ?? []),
+      { kind: 'returnReduction', roll, triggered, effectText: `return attack -${amount}`, triggersOn: `${threshold}-6` },
+    ];
   }
   return result;
 }
@@ -248,6 +253,7 @@ interface CombatReport {
   targetHealthAfter: number;
   damageTaken: number;
   attackerHealthAfter: number;
+  rolls: CombatRollLogItem[]; // made while the damage was landing (Berserker)
 }
 
 function resolvePredatorAttack(
@@ -348,8 +354,16 @@ function resolvePredatorAttack(
     // Berserker: heal on taking damage (only meaningful if it survived).
     for (const ability of getActiveChickenAbilities(updatedPlayer.chickenName, updatedPlayer.stage)) {
       if (!ability.onDamageTaken) continue;
-      const heal = ability.onDamageTaken({ state, playerId }, state.config.rng);
-      if (heal) updatedPlayer = { ...updatedPlayer, health: Math.min(updatedPlayer.maxHealth, updatedPlayer.health + heal) };
+      const { heal, roll } = ability.onDamageTaken({ state, playerId }, state.config.rng);
+      const health = Math.min(updatedPlayer.maxHealth, updatedPlayer.health + heal);
+      report.rolls.push({
+        kind: 'damageHeal',
+        roll,
+        triggered: heal > 0,
+        effectText: '3-5 heals 1, 6 heals 2',
+        healed: health - updatedPlayer.health,
+      });
+      updatedPlayer = { ...updatedPlayer, health };
     }
     // Bacaw!: "Lay an egg on the game board wherever you take damage."
     if (getActiveChickenAbilities(updatedPlayer.chickenName, updatedPlayer.stage).some((a) => a.layEggOnDamageTaken)) {
@@ -531,6 +545,7 @@ function grantPredatorDefeatConsequences(
             roll: revivedRoll,
             triggered: revives,
             effectText: `revives with ${reviveRule!.health} health`,
+            triggersOn: `${reviveRule!.threshold}-6`,
           },
         ]
       : state.actionLog;
@@ -651,7 +666,7 @@ export function resolveCombat(
   const finalEffects = attacker.lootDrops.some((name) => PREDATOR_LOOT[name]?.neverMissesAttacks)
     ? { ...effects, predatorDodges: false }
     : effects;
-  const report: CombatReport = { damageDealt: 0, targetHealed: 0, targetHealthAfter: 0, damageTaken: 0, attackerHealthAfter: attacker.health };
+  const report: CombatReport = { damageDealt: 0, targetHealed: 0, targetHealthAfter: 0, damageTaken: 0, attackerHealthAfter: attacker.health, rolls: [] };
   const resolved =
     targetType === 'predator'
       ? resolvePredatorAttack(state, playerId, targetId, attackStrength, finalEffects, report, mitigation, damageRedirect)
@@ -667,7 +682,7 @@ export function resolveCombat(
     ...resolved,
     actionLog: [
       ...resolved.actionLog,
-      ...(finalEffects.rollLog ?? []).map(
+      ...[...(finalEffects.rollLog ?? []), ...report.rolls].map(
         (item): CombatRollLogEntry => ({
           type: 'combatRoll',
           playerId,

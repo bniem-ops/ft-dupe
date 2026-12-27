@@ -1,6 +1,6 @@
 // Works out what to move on the table when the game goes from one version to
 // the next: a token walking, food and eggs changing hands, a card drawn or
-// played, a Grub turning over, the production die. Compares states rather
+// played, a Grub turning over, the dice. Compares states rather
 // than hooking into the buttons, so everyone at the table sees the same
 // thing whoever acted. Pure data in, pure data out: no DOM and no rules.
 //
@@ -8,8 +8,10 @@
 // moments.js), so whatever those already show is left out here.
 import { turnId, wasAway } from './moments.js';
 import { canonical, newLogEntries } from './saveQueue.js';
+import { rollStakes, splitCombat } from './combatSteps.js';
 import { loadBonusCards, loadGrubCards } from './engine.js';
 
+const MOST_DICE = 6; // more than this means catching up; the latest will do
 const SEASONS = ['Spring', 'Summer', 'Fall'];
 const turnNumber = (s) => (SEASONS.indexOf(s.season) * 7 + s.day) * 10 + s.currentPlayerIndex;
 
@@ -62,20 +64,22 @@ function minus(a, b) {
 }
 
 // `showCombatRolls` is for a device with animations off: no attack scene
-// will show those dice, so the small one does.
+// will show those dice, so the small ones do.
 export function findSmallMoves(before, after, { entries, stale }, { showCombatRolls = false } = {}) {
   const moves = [];
   const add = (kind, details) => moves.push({ kind, ...details });
   const logged = (playerId, ...types) => entries.find((e) => e.playerId === playerId && types.includes(e.type));
   const fought = entries.some((e) => e.type === 'combatOutcome');
 
-  // One die at a time. If an action rolled more than one, the last decided it.
-  const rolls = entries.filter((e) => e.type === 'productionRoll' || e.type === 'weatherRoll' || (showCombatRolls && e.type === 'combatRoll'));
-  if (rolls.length > 0) {
-    const roll = rolls[rolls.length - 1];
+  // Every die, in the order it was rolled. Dice rolled during an attack are
+  // in its scene, but a roll can also come from outside one (an arrow that
+  // brings down Gravekeeper Fowl).
+  const outsideFights = splitCombat(entries).rest;
+  entries
+    .filter((e) => ['productionRoll', 'weatherRoll', 'abilityRoll'].includes(e.type) || (e.type === 'combatRoll' && (showCombatRolls || outsideFights.includes(e))))
+    .slice(-MOST_DICE)
     // A roll the player paused on, looked at and kept has been seen.
-    add('die', { entry: roll, settled: !!logged(roll.playerId, 'resolveProductionReveal') && !roll.method });
-  }
+    .forEach((e) => add('die', { entry: e, settled: e.type === 'productionRoll' && !e.method && !!logged(e.playerId, 'resolveProductionReveal') }));
 
   const gave = entries.find((e) => e.type === 'giftFood')?.playerId;
   const claimed = new Set();
@@ -199,8 +203,24 @@ export function dieCaption(entry) {
     return { title: 'Production', waiting, result, good: entry.gained };
   }
   if (entry.type === 'weatherRoll') {
-    return { title: entry.cardName, waiting: '…', result: entry.triggered ? entry.effectText : 'No effect', good: false };
+    const waiting = entry.triggersOn ? `${entry.triggersOn.replace('-', '–')}: ${entry.effectText}` : '…';
+    return { title: entry.cardName, waiting, result: entry.triggered ? entry.effectText : 'No effect', good: false };
   }
-  const title = entry.kind === 'fogDodge' ? 'Fog' : entry.kind === 'evasion' ? 'Evasion' : entry.targetName;
-  return { title, waiting: '…', result: '', good: entry.triggered };
+  if (entry.type === 'abilityRoll') {
+    const plus = entry.bonus ? ` (+${entry.bonus} bonus)` : '';
+    const waiting = entry.threshold ? `${entry.threshold}+: ${entry.effectText}${plus}` : '…';
+    return { title: entry.name, waiting, result: (entry.triggered ? entry.effectText : 'No effect') + plus, good: entry.triggered };
+  }
+  // A predator's rules text is too long for a label.
+  const ownEffect = ['predatorEffect', 'grubDefend'].includes(entry.kind);
+  const title = ownEffect ? `${entry.targetName}’s effect` : { fogDodge: 'Fog', evasion: 'Evasion', returnReduction: 'Roly Poly', damageHeal: 'Berserker' }[entry.kind] ?? entry.targetName;
+  const result = {
+    fogDodge: 'The attack misses',
+    evasion: 'Dodged!',
+    revive: 'It gets back up!',
+    returnReduction: 'Weaker return attack',
+    damageHeal: `Healed ${entry.healed}`,
+  }[entry.kind] ?? 'It triggers!';
+  const waiting = ownEffect ? '…' : rollStakes(entry);
+  return { title, waiting, result: entry.triggered ? result : 'No effect', good: entry.triggered };
 }

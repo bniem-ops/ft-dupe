@@ -262,6 +262,7 @@ export function startTurn(state: GameState): GameState {
               roll: result.roll,
               triggered: !!result.triggered,
               effectText: '-1 action',
+              ...(result.triggersOn && { triggersOn: result.triggersOn }),
             },
           ],
         };
@@ -401,6 +402,7 @@ export function endTurn(state: GameState, options?: EndTurnOptions): GameState {
             roll: result.roll,
             triggered: !!result.triggered,
             effectText: '-1 health',
+            ...(result.triggersOn && { triggersOn: result.triggersOn }),
           },
         ],
       };

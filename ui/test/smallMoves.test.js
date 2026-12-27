@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards } from '../../engine/dist/src/index.js';
+import { createGame, advanceDay, endTurn, startTurn, applyAction, loadBonusCards, seasonCardList } from '../../engine/dist/src/index.js';
 import { readStep, findSmallMoves, pendingGains, dieCaption, productionResult } from '../src/smallMoves.js';
 
 const newGame = () => {
@@ -156,4 +156,40 @@ test('the numbers held back are exactly the ones on their way', () => {
     ]),
     [['p1', 'eggs', 2], ['p2', 'food', 3], ['p2', 'health', 1]],
   );
+});
+
+// --- Every roll gets its own die ---
+
+const withWeather = (s, season, name) => ({ ...s, season, weather: { ...s.weather, active: { season, cardIndex: seasonCardList(season.toLowerCase(), false).findIndex((c) => c.name === name) } } });
+const rolling = (s, ...dice) => {
+  let i = 0;
+  return { ...s, config: { ...s.config, rng: () => (dice[i++ % dice.length] - 0.5) / 6 } };
+};
+const labels = (moves) => moves.filter((m) => m.kind === 'die').map((m) => dieCaption(m.entry)).map((c) => `${c.title} | ${c.waiting} | ${c.result}`);
+
+test('Tornado and production each get a labeled die, in the order rolled', () => {
+  const s = rolling(withWeather(endTurn(withPlayer(newGame(), 'p2', grownUp)), 'Summer', 'Tornado'), 2, 5);
+  assert.deepEqual(labels(movesOf(s, startTurn(s))), ['Tornado | 1–2: -1 action | -1 action', 'Production | Egg on 3+ | An egg!']);
+});
+
+test('Lightning at the end of one turn is not lost behind the next player’s production', () => {
+  const s = rolling(withWeather(withPlayer(withPlayer(newGame(), 'p2', grownUp), 'p1', { ...grownUp, location: 'Badlands' }), 'Summer', 'Lightning Storm'), 1, 1);
+  const moves = movesOf(s, startTurn(endTurn(s)));
+  assert.deepEqual(labels(moves), ['Lightning Storm | 1–2: -1 health | -1 health', 'Production | Egg on 3+ | No egg']);
+  assert.deepEqual(moves.filter((m) => m.kind === 'die').map((m) => m.entry.playerId), ['p1', 'p2']);
+});
+
+test('dice from an attack are left to its scene, unless scenes are off', () => {
+  const s = withWeather(withPlayer(newGame(), 'p1', grownUp), 'Fall', 'Fog');
+  const target = s.predators.find((p) => p.name === 'Eggsmeralda');
+  const ready = rolling(withPlayer(s, 'p1', { location: target.location }), 1);
+  const after = applyAction(ready, { type: 'attack', playerId: 'p1', targetType: 'predator', targetId: target.name, attackStrength: 1 });
+  assert.deepEqual(labels(movesOf(ready, after)), []);
+  assert.deepEqual(labels(movesOf(ready, after, new Set(), { showCombatRolls: true })), ['Fog | 1–2: the attack misses | The attack misses', 'Eggsmeralda’s effect | … | No effect']);
+});
+
+test('a roll for an ability says which one', () => {
+  const s = rolling(withPlayer(newGame(), 'p1', { ...grownUp, chickenName: 'Eggatha Christie', location: 'Badlands' }), 3);
+  const moves = movesOf(s, applyAction(s, { type: 'forage', playerId: 'p1' }));
+  assert.deepEqual(labels(moves), ['The Forager | 3+: 2 food | 2 food']);
 });

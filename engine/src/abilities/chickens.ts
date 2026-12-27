@@ -18,9 +18,7 @@ export const CHICKEN_ABILITIES: Record<string, Partial<Record<Stage, ChickenAbil
       // Berseker
       onDamageTaken: (ctx, rng) => {
         const roll = peekRollIntercept(ctx.state, ctx.playerId, rollDie(rng), rng);
-        if (roll === 6) return 2;
-        if (roll >= 3) return 1;
-        return 0;
+        return { heal: roll === 6 ? 2 : roll >= 3 ? 1 : 0, roll };
       },
     },
   },
@@ -73,7 +71,7 @@ export const CHICKEN_ABILITIES: Record<string, Partial<Record<Stage, ChickenAbil
       onAttack: (ctx, rng) => {
         const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
         const triggered = roll >= 3;
-        return { ...(triggered ? { dodged: true } : {}), rollLog: [{ kind: 'evasion', roll, triggered, effectText: null }] };
+        return { ...(triggered ? { dodged: true } : {}), rollLog: [{ kind: 'evasion', roll, triggered, effectText: null, triggersOn: '3-6' }] };
       },
     },
   },
