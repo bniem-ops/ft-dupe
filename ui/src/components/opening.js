@@ -27,15 +27,31 @@ export function useSoundOnIncrease(count, name) {
   }, [count]);
 }
 
-// The egg's shape and shading are the #egg symbol in index.html, shared with
-// the loading screen that shows before any of this code has arrived.
-export function Egg({ color, state = 'whole' }) {
-  const half = (side) => html`<svg class=${`egg-half egg-${side}`} viewBox="0 0 100 130"><use href="#egg" /></svg>`;
+// The egg's shape and shading are symbols in index.html, shared with the
+// loading screen that shows before any of this code has arrived. Two kinds on
+// purpose: smooth cream eggs are the ones you collect and trade, matte ones
+// stand for the players and their birds.
+export function Egg({ color, state = 'whole', matte = false }) {
+  const half = (side) => html`<svg class=${`egg-half egg-${side}`} viewBox="0 0 100 130"><use href=${matte ? '#egg-matte' : '#egg'} /></svg>`;
   return html`
     <span class=${`egg is-${state}`} style=${color ? { color } : undefined} aria-hidden="true">
       ${half('bottom')}${half('top')}
       ${state !== 'whole' &&
-      html`<svg class="egg-crack" viewBox="0 0 100 130"><path d="M2 66 L18 56 L32 72 L46 55 L60 73 L74 57 L86 70 L98 60" /></svg>`}
+      html`<svg class="egg-crack" viewBox="0 0 100 130"><path d="M2 66L18 56L32 71L46 55L60 72L74 57L86 69L98 60M32 71L36 82M46 55L43 44L49 36M74 57L79 47" /></svg>`}
+    </span>
+  `;
+}
+
+// A player's own color as a natural shell, in the same order as PLAYER_COLORS
+// in board.js.
+const SHELL_COLORS = ['#a4604f', '#6b8794', '#7d8a66', '#806c7c', '#c09a62', '#7f9a90'];
+
+// A player before they have a bird: their egg in a nest, or an empty nest.
+export function Nest({ seat, empty = false }) {
+  return html`
+    <span class=${`nest ${empty ? 'is-empty' : ''}`} aria-hidden="true">
+      ${!empty && html`<${Egg} matte color=${SHELL_COLORS[seat % SHELL_COLORS.length]} />`}
+      <svg class="nest-twigs" viewBox="0 0 100 60"><use href="#nest" /></svg>
     </span>
   `;
 }
@@ -43,9 +59,9 @@ export function Egg({ color, state = 'whole' }) {
 export function Loading({ text }) {
   return html`
     <div class="loading-screen" role="status">
-      <${Egg} />
+      <${Egg} matte />
       <div class="loading-shadow"></div>
-      <div class="entry-wordmark">FLOCK TOGETHER</div>
+      <div class="entry-wordmark">Flock Together</div>
       <div class="loading-text">${text}</div>
     </div>
   `;

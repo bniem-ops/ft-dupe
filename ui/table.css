@@ -51,7 +51,6 @@
 
 .turn-banner-sub {
   font: 600 13px var(--font-ui);
-  letter-spacing: 0.04em;
 }
 
 @keyframes turn-banner-life {
@@ -76,7 +75,7 @@
 .react-toggle {
   height: 30px;
   padding: 0 11px;
-  border-radius: 3px;
+  border-radius: var(--r-card);
   background: rgba(240, 227, 196, 0.1);
   border: 1px solid rgba(240, 227, 196, 0.25);
   color: var(--gs-parchment);
@@ -266,7 +265,7 @@
   gap: 5px;
   padding: 14px 16px;
   border: 1.5px solid rgba(74, 53, 39, 0.35);
-  border-radius: 3px;
+  border-radius: 8px;
   background: rgba(74, 53, 39, 0.06);
   color: var(--gs-notebook-text);
   font-family: var(--font-ui);

@@ -7,7 +7,9 @@
 // Every element is laid out in its final position and animates *into* it
 // after `--at` milliseconds, so with motion reduced the finished picture is
 // simply there.
+import { Campfire } from './campfire.js';
 import { html } from 'htm/preact';
+import { Icon } from './icons.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { findPredator, chickenStage, seasonCardList, activeWeatherEffect } from '../engine.js';
 import { useEffects, playSound } from '../effects.js';
@@ -116,8 +118,8 @@ function LevelUp({ moment, nameOf }) {
   const { was, now, state } = moment;
   const abilities = chickenStage(now.chickenName, now.stage).abilities;
   const stats = [
-    { icon: '♥', label: 'Max health', from: was.maxHealth, to: now.maxHealth },
-    { icon: '⚔', label: 'Attack', from: was.attackStrength, to: now.attackStrength },
+    { icon: 'heart', label: 'Max health', from: was.maxHealth, to: now.maxHealth },
+    { icon: 'claws', label: 'Attack', from: was.attackStrength, to: now.attackStrength },
   ].filter((s) => s.from !== s.to);
   return html`
     <div class="ms-rays" style=${at(LEVEL_UP_AT)}></div>
@@ -136,7 +138,7 @@ function LevelUp({ moment, nameOf }) {
         ${stats.map(
           (s, i) => html`
             <div key=${s.label} class="ms-chip" style=${at(LEVEL_UP_AT + 500 + i * 220)}>
-              <span class="lu-icon">${s.icon}</span><span>${s.label}</span><b>${s.from} → ${s.to}</b>
+              <span class="lu-icon"><${Icon} name=${s.icon} size=${22} /></span><span>${s.label}</span><b>${s.from} → ${s.to}</b>
             </div>
           `,
         )}
@@ -216,8 +218,8 @@ function Boss({ moment }) {
         <div class="cs-plate"><div class="cs-name">The Boss</div><div class="cs-detail">${data.species}</div></div>
       <//>
       <div class="lu-gains">
-        <div class="ms-chip" style=${at(BOSS_AT + 800)}><span class="lu-icon">♥</span><span>Health</span><b>${boss.health}</b></div>
-        <div class="ms-chip" style=${at(BOSS_AT + 1000)}><span class="lu-icon">⚔</span><span>Return attack</span><b>${stage.returnAttack}</b></div>
+        <div class="ms-chip" style=${at(BOSS_AT + 800)}><span class="lu-icon"><${Icon} name="heart" size=${22} /></span><span>Health</span><b>${boss.health}</b></div>
+        <div class="ms-chip" style=${at(BOSS_AT + 1000)}><span class="lu-icon"><${Icon} name="claws" size=${22} /></span><span>Return attack</span><b>${stage.returnAttack}</b></div>
         ${stage.effect &&
         html`<div class="ms-note" style=${at(BOSS_AT + 1300)}>
           <div class="ms-note-label">Predator effect</div>
@@ -259,13 +261,13 @@ function Season({ moment }) {
                 <div class="cs-plate"><div class="cs-name">${was.name}</div><div class="cs-detail">Stage ${was.stage}</div></div>`}
             >
               <${Portrait} art=${predatorImagePath(now.name, now.stage)} name=${now.name} />
-              <div class="cs-plate"><div class="cs-name">${now.name}</div><div class="cs-detail">Stage ${now.stage} · ♥ ${now.health}</div></div>
+              <div class="cs-plate"><div class="cs-name">${now.name}</div><div class="cs-detail">Stage ${now.stage} · <${Icon} name="heart" size=${13} /> ${now.health}</div></div>
             <//>
           `,
         )}
       </div>
     `}
-    <div class="ms-chip" style=${at(GROWN_AT + 1900)}><span class="lu-icon">🔥</span><span>Extra Action Tokens are back for everyone</span></div>
+    <div class="ms-chip" style=${at(GROWN_AT + 1900)}><${Campfire} lit size=${28} /><span>Extra Action Tokens are back for everyone</span></div>
   `;
 }
 

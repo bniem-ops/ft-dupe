@@ -25,11 +25,10 @@
 
 .gs-when-words b {
   padding: 2px 8px;
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--gs-field);
   color: #f4ecd6;
   font: 400 11px var(--font-display);
-  text-transform: uppercase;
 }
 
 .gs-when-words b.is-summer {
@@ -54,7 +53,7 @@
   height: 20px;
   box-sizing: border-box;
   border: 1px solid rgba(240, 227, 196, 0.2);
-  border-radius: 3px;
+  border-radius: 6px;
   background: rgba(255, 248, 232, 0.08);
   color: #d3c5a8;
   font: 10.5px var(--font-display);
@@ -143,7 +142,7 @@
 }
 
 .seat-name i {
-  font: italic 600 13px var(--font-flavor);
+  font: 600 13px var(--font-ui);
   color: #e9bd74;
 }
 
@@ -252,7 +251,7 @@
   max-height: calc(100vh - 90px);
   overflow-y: auto;
   border: 1px solid var(--gs-ochre);
-  border-radius: 3px;
+  border-radius: var(--r-panel);
   background: linear-gradient(180deg, var(--gs-wood-600), var(--gs-wood-500));
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
 }
@@ -291,10 +290,9 @@
 .teammate-cards span {
   padding: 5px 8px;
   border: 1px solid rgba(240, 227, 196, 0.5);
-  border-radius: 3px;
+  border-radius: 8px;
   color: #f4ecd6;
   font: 10.5px/1.15 var(--font-display);
-  text-transform: uppercase;
 }
 
 .teammate-cards .kind-bonus,
@@ -430,7 +428,6 @@
   border: 1px solid rgba(240, 227, 196, 0.75);
   color: #f4ecd6;
   font: 11px var(--font-display);
-  text-transform: uppercase;
 }
 
 .rail-pile.kind-bonus:hover:not(:disabled) {
@@ -473,7 +470,7 @@
 .ability-card {
   padding-bottom: 5px;
   border: 1px solid var(--gs-notebook-border);
-  border-radius: 3px;
+  border-radius: 8px;
   background: #f3efe4;
   color: #4a3527;
 }
@@ -493,7 +490,6 @@
   gap: 8px;
   padding: 3px 9px;
   font: 11.5px var(--font-display);
-  text-transform: uppercase;
 }
 
 .ability-card.is-now .ability-card-head {
@@ -502,7 +498,7 @@
 }
 
 .ability-card-head i {
-  font: italic 600 13px var(--font-flavor);
+  font: 600 13px var(--font-ui);
   text-transform: none;
   white-space: nowrap;
 }
@@ -568,7 +564,11 @@
     top: 28px;
   }
   .rail-resources {
-    height: 36px;
+    height: 38px;
+  }
+  .rail-resource-tile .rail-resource-value {
+    font-size: 15px;
+    line-height: 1;
   }
   .rail-scroll-body {
     min-height: 242px;
@@ -612,7 +612,7 @@
   gap: 4px;
   padding: 9px 14px 11px;
   border: 1px solid #f0e3c4;
-  border-radius: 3px;
+  border-radius: 8px;
   background: var(--gs-ochre);
   color: #2b241c;
   text-align: center;
@@ -658,7 +658,7 @@
   padding: 4px 12px 6px;
   border: 1px solid var(--gs-notebook-border);
   border-top: 6px solid var(--gs-field);
-  border-radius: 3px;
+  border-radius: 8px;
   background: #f4ecd6;
   color: #3c2b1c;
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
@@ -667,7 +667,6 @@
 .strip-weather b {
   display: block;
   font: 400 13px/1.25 var(--font-display);
-  text-transform: uppercase;
 }
 
 .strip-weather span {
@@ -697,7 +696,6 @@
   margin: 0;
   color: #cfc0a2;
   font: 400 11px var(--font-ui);
-  letter-spacing: 0.14em;
 }
 
 .strip-log-line {
@@ -711,7 +709,7 @@
 }
 
 .strip-log i {
-  font: italic 600 14.5px var(--font-flavor);
+  font: 600 14.5px var(--font-ui);
   color: #e9bd74;
   white-space: nowrap;
 }
@@ -728,7 +726,7 @@
   gap: 8px;
   padding: 10px 12px 12px;
   border: 1px solid var(--gs-ochre);
-  border-radius: 3px;
+  border-radius: 8px;
   background: linear-gradient(180deg, #38271b, #2f2117);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
 }
@@ -751,7 +749,7 @@
   margin: 0;
   padding: 7px 12px;
   border: 1px solid rgba(240, 227, 196, 0.2);
-  border-radius: 3px;
+  border-radius: 8px;
   background: rgba(43, 36, 28, 0.92);
   color: #f0e3c4;
   font-size: 13.5px;
@@ -767,7 +765,7 @@
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--gs-ochre);
-  border-radius: 3px;
+  border-radius: 8px;
   background: #f4ecd6;
   color: #3c2b1c;
   font: 600 14.5px/1.35 var(--font-ui);

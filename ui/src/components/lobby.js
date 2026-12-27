@@ -1,52 +1,38 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { DifficultySettings, DifficultyBlurb } from './createGame.js';
-import { Egg, useSoundOnIncrease } from './opening.js';
-import { PLAYER_COLORS } from './board.js';
+import { Nest, useSoundOnIncrease } from './opening.js';
+import { Icon } from './icons.js';
 
 function FlockSizeField({ value, onChange, minPlayers, eggspansion }) {
   const maxPlayers = eggspansion ? 6 : 5;
+  const notes = [
+    minPlayers > 1 && `${minPlayers} of you are here already.`,
+    !eggspansion && 'Six needs the Eggspansion pack.',
+  ].filter(Boolean);
   return html`
-    <div class="field">
-      <label>Flock size</label>
-      <div class="pill-group flock-size-grid">
-        ${[1, 2, 3, 4, 5, 6].map((n) => {
-          const locked = n > maxPlayers || n < minPlayers;
-          return html`<button
-            key=${n}
-            type="button"
-            class=${`pill ${value === n ? 'selected' : ''}`}
-            disabled=${locked}
-            onClick=${() => onChange(n)}
-          >
-            ${n}
-          </button>`;
-        })}
+    <div class="setting">
+      <span class="setting-label">Flock size</span>
+      <div class="setting-chips" style=${{ '--across': 6 }}>
+        ${[1, 2, 3, 4, 5, 6].map(
+          (n) => html`<button key=${n} type="button" class="chip" aria-pressed=${value === n} disabled=${n > maxPlayers || n < minPlayers} onClick=${() => onChange(n)}>${n}</button>`,
+        )}
       </div>
-      ${!eggspansion && html`<span class="ref-text">6 players requires Eggspansion.</span>`}
-      ${minPlayers > 1 && html`<span class="ref-text">Can't drop below ${minPlayers} — that many perches are already filled.</span>`}
+      ${notes.length > 0 && html`<p class="setting-note">${notes.join(' ')}</p>`}
     </div>
   `;
 }
 
-// Each player is an egg in a nest, in the color their bird will wear on the
-// board. It drops in when they arrive and cracks when they ready up; the
-// draft is where it hatches.
-function PerchRow({ seat, color, isHost }) {
-  const cracked = seat && (isHost || seat.ready);
+// Each player is an egg in a nest, in a natural shell version of the color
+// their bird will wear on the board. It drops in when they arrive and hops
+// when they ready up; the draft is where it hatches.
+function PerchRow({ seat, index, isHost }) {
+  const settled = seat && (isHost || seat.ready);
   return html`
-    <div class=${`perch-row ${seat ? 'is-taken' : 'perch-empty'} ${cracked ? 'is-ready' : ''}`} style=${{ '--seat': color }}>
-      <div class="perch-nest">
-        ${seat && html`<${Egg} color=${color} state=${cracked ? 'cracked' : 'whole'} />`}
-        <span class="perch-straw"></span>
-      </div>
-      <div class="perch-info">
-        ${seat ? html`<div class="perch-name">${seat.name}</div>` : html`<div class="perch-name ref-text">Empty perch</div>`}
-      </div>
-      ${seat &&
-      (isHost
-        ? html`<span class="perch-host-tag">HOST</span>`
-        : html`<span key=${String(!!seat.ready)} class=${`perch-ready ${seat.ready ? 'is-ready' : ''}`}>${seat.ready ? 'Ready' : 'Not ready'}</span>`)}
+    <div class=${`perch-row ${seat ? '' : 'is-empty'} ${settled ? 'is-ready' : ''}`}>
+      <${Nest} seat=${index} empty=${!seat} />
+      <span class="perch-name">${seat ? seat.name : 'Empty perch'}</span>
+      ${seat && html`<span key=${String(!!settled)} class="perch-tag">${settled && html`<${Icon} name="check" size=${18} />`}${isHost ? 'Host' : seat.ready ? 'Ready' : 'Not ready'}</span>`}
     </div>
   `;
 }
@@ -59,7 +45,7 @@ function CopyCodeButton({ code }) {
     return () => clearTimeout(timer);
   }, [copied]);
   const copy = () => navigator.clipboard?.writeText(code).then(() => setCopied(true)).catch(() => {});
-  return html`<button type="button" class=${`roost-copy-btn ${copied ? 'is-copied' : ''}`} onClick=${copy}>${copied ? 'Copied!' : 'Copy code'}</button>`;
+  return html`<button type="button" class="btn-wood roost-copy-btn" onClick=${copy}><${Icon} name=${copied ? 'check' : 'copy'} size=${18} />${copied ? 'Copied' : 'Copy code'}</button>`;
 }
 
 // One component for both roles, per HANDOFF.md — host gets editable
@@ -75,33 +61,34 @@ export function Lobby({ role, code, hostConfig, seats, myPlayerId, onUpdateHostC
   const unreadyNames = seatIds.filter((id) => id !== 'p1' && seats[id] && !seats[id].ready).map((id) => seats[id].name);
   const mySeat = seats[myPlayerId];
   useSoundOnIncrease(filledCount, 'pop');
-  useSoundOnIncrease(seatIds.filter((id) => seats[id]?.ready).length, 'crack');
+  useSoundOnIncrease(seatIds.filter((id) => seats[id]?.ready).length, 'peep');
+
+  const missing = seatIds.length - filledCount;
 
   return html`
     <div class="entry-screen">
-      <div class="roost-card">
-        <div class="roost-header">
-          <span class="roost-title">${isHost ? 'THE ROOST' : `${hostName.toUpperCase()}'S ROOST`}</span>
-          <span class="roost-subtitle">
-            ${isHost ? (allFilled ? 'Party is full — ready to start!' : 'Waiting on more birds') : 'The host starts when everyone\'s settled'}
-          </span>
-          <div class="roost-header-spacer"></div>
-          <div class="roost-code">
-            <span class="roost-code-label">CODE</span>
-            <span class="roost-code-value" aria-label=${code}>
-              ${code.split('').map((c, i) => html`<span key=${i} aria-hidden="true" style=${{ '--i': i }}>${c}</span>`)}
-            </span>
-            ${isHost && html`<${CopyCodeButton} code=${code} />`}
+      <div class="panel roost-card">
+        <header class="roost-header">
+          <div class="roost-heading">
+            <h1 class="roost-title">${isHost ? 'The roost' : `${hostName}’s roost`}</h1>
+            <p class="roost-subtitle">
+              ${missing > 0 ? `Waiting for ${missing} more.` : isHost ? 'Everyone’s here. Start when you’re ready.' : 'Everyone’s here.'}
+            </p>
           </div>
-          <button type="button" class="roost-leave-btn" onClick=${onLeave}>Leave</button>
-        </div>
+          <div class="roost-code">
+            <span class="roost-code-value" role="img" aria-label=${`Code ${code.split('').join(' ')}`}>
+              ${code.split('').map((c, i) => html`<span key=${i} style=${{ '--i': i }}>${c}</span>`)}
+            </span>
+            <${CopyCodeButton} code=${code} />
+          </div>
+          <button type="button" class="btn-wood roost-leave-btn" onClick=${onLeave}>Leave</button>
+        </header>
 
         ${error && html`<div class="error-banner">${error}</div>`}
 
         <div class="roost-body">
           <div class="roost-perches">
-            <div class="roost-perches-label">PERCHES · ${filledCount} OF ${seatIds.length}</div>
-            ${seatIds.map((id, i) => html`<${PerchRow} key=${id} seat=${seats[id]} color=${PLAYER_COLORS[i]} isHost=${id === 'p1'} />`)}
+            ${seatIds.map((id, i) => html`<${PerchRow} key=${id} seat=${seats[id]} index=${i} isHost=${id === 'p1'} />`)}
           </div>
 
           <div class="roost-settings">
@@ -121,30 +108,31 @@ export function Lobby({ role, code, hostConfig, seats, myPlayerId, onUpdateHostC
                   />
                 `
               : html`
-                  <div class="roost-settings-label">SET BY THE HOST</div>
-                  <div class="roost-summary-row"><span>Flock size</span><span>${hostConfig.playerCount}</span></div>
-                  <div class="roost-summary-row"><span>Eggspansion</span><span>${hostConfig.eggspansion ? 'ON' : 'OFF'}</span></div>
-                  <div class="roost-summary-row"><span>Difficulty</span><span>${hostConfig.difficulty}${hostConfig.difficulty === 4 ? ' · NORMAL' : ''}</span></div>
-                  <${DifficultyBlurb} difficulty=${hostConfig.difficulty} eggspansion=${hostConfig.eggspansion} />
+                  <div class="setting">
+                    <span class="setting-label">Set by the host</span>
+                    <div class="roost-summary-row"><span>Flock size</span><b>${hostConfig.playerCount}</b></div>
+                    <div class="roost-summary-row"><span>Eggspansion pack</span><b>${hostConfig.eggspansion ? 'On' : 'Off'}</b></div>
+                    <div class="roost-summary-row"><span>Difficulty</span><b>${hostConfig.difficulty}${hostConfig.difficulty === 4 ? ', normal' : ''}</b></div>
+                    <${DifficultyBlurb} difficulty=${hostConfig.difficulty} eggspansion=${hostConfig.eggspansion} />
+                  </div>
                 `}
           </div>
         </div>
 
-        <div class="roost-footer">
-          <div class="roost-footer-text">
-            ${isHost
-              ? unreadyNames.length > 0
-                ? `${unreadyNames.join(', ')} hasn't readied up — you can start anyway.`
-                : ''
-              : 'Waiting for the host to start…'}
-          </div>
-          <div class="roost-footer-spacer"></div>
+        <footer class="roost-footer">
+          <p class="roost-footer-text">
+            ${!isHost
+              ? 'Waiting for the host to start.'
+              : unreadyNames.length > 0
+                ? `${unreadyNames.join(', ')} ${unreadyNames.length === 1 ? 'hasn’t' : 'haven’t'} readied up.${allFilled ? ' You can start anyway.' : ''}`
+                : ''}
+          </p>
           ${isHost
-            ? html`<button type="button" class=${`roost-start-btn ${allFilled ? 'is-go' : ''}`} disabled=${!allFilled} onClick=${onStart}>START GAME</button>`
-            : html`<button type="button" class=${`roost-ready-btn ${mySeat?.ready ? 'is-ready' : ''}`} onClick=${() => onToggleReady(!mySeat?.ready)}>
-                ${mySeat?.ready ? '✓ READY' : 'READY'}
+            ? html`<button type="button" class=${`btn-gold roost-start-btn ${allFilled ? 'is-go' : ''}`} disabled=${!allFilled} onClick=${onStart}>Start game</button>`
+            : html`<button type="button" class=${`${mySeat?.ready ? 'btn-paper' : 'btn-gold'} roost-ready-btn`} aria-pressed=${!!mySeat?.ready} onClick=${() => onToggleReady(!mySeat?.ready)}>
+                ${mySeat?.ready ? html`<${Icon} name="check" /> Ready` : 'I’m ready'}
               </button>`}
-        </div>
+        </footer>
       </div>
     </div>
   `;

@@ -1,4 +1,5 @@
 import { html } from 'htm/preact';
+import { Icon } from './icons.js';
 import { useState } from 'preact/hooks';
 
 // The way out of a game that isn't finished. Leaving only affects this
@@ -28,7 +29,7 @@ export function EndGameDialog({ solo, code, onLeave, onQuit, onEndForAll, onClos
         <div class="dossier-header">
           <span class="dossier-title">${onEndForAll || solo ? 'End this game?' : 'Leave this game?'}</span>
           <div class="dossier-spacer"></div>
-          <button type="button" class="dossier-close" aria-label="Keep playing" disabled=${ending} onClick=${close}>✕</button>
+          <button type="button" class="dossier-close" aria-label="Keep playing" disabled=${ending} onClick=${close}><${Icon} name="close" size=${16} /></button>
         </div>
 
         <div class="end-game-body">

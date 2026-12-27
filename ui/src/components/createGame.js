@@ -32,9 +32,9 @@ function difficultyBlurbParts(difficulty, eggspansion) {
 // read-only summary render the same list instead of duplicating markup.
 export function DifficultyBlurb({ difficulty, eggspansion }) {
   const parts = difficultyBlurbParts(difficulty, eggspansion);
-  if (parts.length === 0) return html`<div class="ref-text">No modifiers.</div>`;
+  if (parts.length === 0) return html`<p class="setting-note">No changes to the usual rules.</p>`;
   return html`
-    <ul class="difficulty-blurb-list ref-text">
+    <ul class="setting-note">
       ${parts.map((part, i) =>
         typeof part === 'string'
           ? html`<li key=${i}>${part}</li>`
@@ -55,28 +55,22 @@ export function DifficultyBlurb({ difficulty, eggspansion }) {
 // host settings column so this rules-facing UI only exists once.
 export function DifficultySettings({ eggspansion, difficulty, onChangeEggspansion, onChangeDifficulty }) {
   return html`
-    <div class="field">
-      <label>Eggspansion pack?</label>
-      <div class="pill-group">
-        <button type="button" class=${`pill ${!eggspansion ? 'selected' : ''}`} onClick=${() => onChangeEggspansion(false)}>No</button>
-        <button type="button" class=${`pill ${eggspansion ? 'selected' : ''}`} onClick=${() => onChangeEggspansion(true)}>Yes</button>
+    <div class="setting">
+      <span class="setting-label">Eggspansion pack</span>
+      <div class="setting-chips" style=${{ '--across': 2 }}>
+        <button type="button" class="chip" aria-pressed=${!eggspansion} onClick=${() => onChangeEggspansion(false)}>Off</button>
+        <button type="button" class="chip" aria-pressed=${eggspansion} onClick=${() => onChangeEggspansion(true)}>On</button>
       </div>
     </div>
 
-    <div class="field">
-      <label>Difficulty (4 = Normal; 1-3 are easier, 5-8 are harder)</label>
-      <div class="pill-group">
+    <div class="setting">
+      <span class="setting-label">Difficulty</span>
+      <div class="setting-chips" style=${{ '--across': 8 }}>
         ${[1, 2, 3, 4, 5, 6, 7, 8].map(
-          (d) => html`<button
-            key=${d}
-            type="button"
-            class=${`pill ${difficulty === d ? 'selected' : ''}`}
-            onClick=${() => onChangeDifficulty(d)}
-          >
-            ${d}${d === 4 ? html`<span class="pill-suffix"> (Normal)</span>` : ''}
-          </button>`,
+          (d) => html`<button key=${d} type="button" class="chip" aria-pressed=${difficulty === d} onClick=${() => onChangeDifficulty(d)}>${d}</button>`,
         )}
       </div>
+      <div class="setting-scale"><span>Gentle</span><b>4 is normal</b><span>Brutal</span></div>
       <${DifficultyBlurb} difficulty=${difficulty} eggspansion=${eggspansion} />
     </div>
   `;

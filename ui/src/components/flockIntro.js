@@ -81,7 +81,7 @@ export function FlockIntro({ state, playerNames, onDone }) {
           />`,
         )}
       </div>
-      <div class="fi-against" style=${{ '--delay': `${predatorsAt - 250}ms` }}><span>AGAINST</span></div>
+      <div class="fi-against" style=${{ '--delay': `${predatorsAt - 250}ms` }}><span>Against</span></div>
       <div class="fi-row is-predators">
         ${regular.map(
           (name, i) => html`<${IntroCard} key=${name} art=${predatorThumbPath(name)} name=${name} detail="Predator" delay=${predatorsAt + i * DEAL_GAP_MS} />`,

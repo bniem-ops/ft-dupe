@@ -70,7 +70,7 @@ STAGE 3 - HEN/ROOSTER
   Health: 5
   Attack Strength: 3
   Production: Roll 1 die: 2-6 = +1 egg, else nothing
-  New Ability: Berseker - Whenever you take damage, roll. 3-5 heals 1 heart, 6 heals 2 hearts
+  New Ability: Berserker - Whenever you take damage, roll. 3-5 heals 1 heart, 6 heals 2 hearts
 
 Flavor quote (optional): "I swim in the blackness of night, hunting enemies out in the wilderness... defeat is my errand and the fate they have earned"
 ==================================================
@@ -165,7 +165,7 @@ STAGE 1 - CHICK
   Attack Strength: 1
   Production: +1 food
   Meals to reach Stage 2: 5
-  Starting Ability: Warm-Hardy - Starts the game with one egg. Immune to Drough and Extreme Heat
+  Starting Ability: Warm-Hardy - Starts the game with one egg. Immune to Drought and Extreme Heat
 
 STAGE 2 - PULLET/COCKEREL
   Health: 4

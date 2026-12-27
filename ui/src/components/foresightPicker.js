@@ -1,4 +1,5 @@
 import { html } from 'htm/preact';
+import { Icon } from './icons.js';
 import { loadBonusCards } from '../engine.js';
 
 // Mirrors actions.ts's drawTwoKeepOne exactly (reshuffle-from-discard
@@ -42,10 +43,10 @@ export function ForesightPicker({ state, dispatch, pendingPick, setPendingPick, 
     <div class="dossier-backdrop" onClick=${(e) => e.target === e.currentTarget && setPendingPick(null)}>
       <div class="foresight-panel">
         <div class="dossier-header">
-          <span class="dossier-eyebrow">FORESIGHT</span>
+          <span class="dossier-eyebrow">Foresight</span>
           <span class="dossier-title">Draw 2, keep 1</span>
           <div class="dossier-spacer"></div>
-          <button type="button" class="dossier-close" onClick=${() => setPendingPick(null)}>✕</button>
+          <button type="button" class="dossier-close" aria-label="Close" onClick=${() => setPendingPick(null)}><${Icon} name="close" size=${16} /></button>
         </div>
         <div class="foresight-cards">
           ${drawn.length === 0 && html`<div class="ref-text">No Bonus Cards left to draw.</div>`}

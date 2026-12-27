@@ -23,6 +23,7 @@ import { Entry } from './components/entry.js';
 import { SoloSetup } from './components/soloSetup.js';
 import { Lobby } from './components/lobby.js';
 import { ChickenDraft } from './components/chickenDraft.js';
+import { Icon } from './components/icons.js';
 import { remoteSession, viewFromDoc } from './remoteSession.js';
 import { createSaveQueue, assertSameTurn, assertSameGrub, assertSameChoice, newLogEntries, attackId } from './saveQueue.js';
 import { Board } from './components/board.js';
@@ -916,7 +917,7 @@ function App() {
     if (shown === 'entry') {
       return html`<${Entry} key="entry" onHost=${handleHost} onJoin=${handleJoinByCode} onSolo=${handleGoToSoloSetup} error=${error} />`;
     }
-    if (shown === 'soloSetup') return html`<${SoloSetup} key="soloSetup" onStart=${handleStartSolo} error=${error} />`;
+    if (shown === 'soloSetup') return html`<${SoloSetup} key="soloSetup" name=${localStorage.getItem('flockName') ?? 'You'} onStart=${handleStartSolo} onBack=${() => setScreen('entry')} error=${error} />`;
     if (shown === 'lobby') {
       return html`<${Lobby}
         key="lobby"
@@ -1005,7 +1006,7 @@ function App() {
       <div class="dossier-backdrop">
         <div class=${`dossier-panel kind-${won ? 'victory' : endedBy ? 'grub' : 'loss'}`}>
           <div class="dossier-header">
-            <span class="dossier-eyebrow">GAME OVER</span>
+            <span class="dossier-eyebrow">Game over</span>
             <span class="dossier-title">${won ? 'Victory!' : endedBy ? 'Ended Early' : 'Defeat'}</span>
             <span class="dossier-subtitle">${gameState.season} · Day ${gameState.day}</span>
           </div>
@@ -1014,7 +1015,7 @@ function App() {
             <div class="dossier-portrait-col">
               <div class="dossier-portrait-plate">
                 <div class="dossier-portrait-art outcome-poster">
-                  ${poster.length === 0 && html`<span class="dossier-outcome-icon">💀</span>`}
+                  ${poster.length === 0 && html`<span class="dossier-outcome-icon"><${Icon} name="grave" size=${64} /></span>`}
                   ${poster.map(
                     (p) => html`<span key=${p.name}><span class="monogram">${monogram(p.name)}</span>
                       <img src=${p.art} alt=${p.name} onError=${(e) => { e.currentTarget.style.display = 'none'; }} /></span>`,
@@ -1024,11 +1025,11 @@ function App() {
               </div>
               <div class="dossier-stat-row">
                 <div class="dossier-stat">
-                  <div class="dossier-label">PREDATORS DEFEATED</div>
+                  <div class="dossier-label">Predators defeated</div>
                   <div class="dossier-stat-value">${predatorsDefeated}/${gameState.predators.length}</div>
                 </div>
                 <div class="dossier-stat">
-                  <div class="dossier-label">PLAYERS ALIVE</div>
+                  <div class="dossier-label">Players alive</div>
                   <div class="dossier-stat-value">${survivors}/${gameState.players.length}</div>
                 </div>
               </div>
@@ -1036,7 +1037,7 @@ function App() {
 
             <div class="dossier-detail-col">
               <div class="dossier-section">
-                <span class="dossier-section-title">${won || endedBy ? 'RESULT' : 'CAUSE'}</span>
+                <span class="dossier-section-title">${won || endedBy ? 'Result' : 'Cause'}</span>
                 <div class="dossier-flavor-text">
                   ${endedBy ? `${playerNames[endedBy] ?? endedBy} ended this game before it was finished.` : endingText(gameState)}
                 </div>
@@ -1045,7 +1046,7 @@ function App() {
               <div class="dossier-divider"></div>
 
               <div class="dossier-section">
-                <span class="dossier-section-title">FINAL FLOCK</span>
+                <span class="dossier-section-title">Final flock</span>
                 ${gameState.players.map(
                   (p) => html`
                     <div key=${p.id} class="dossier-flavor-text">
@@ -1061,7 +1062,7 @@ function App() {
           <div class="dossier-footer outcome-footer">
             ${together && html`<${ReactionRow} reactions=${reactions} />`}
             <div class="dossier-spacer"></div>
-            <button type="button" class="dossier-btn-confirm" onClick=${quitSession}>LEAVE GAME</button>
+            <button type="button" class="dossier-btn-confirm" onClick=${quitSession}>Leave game</button>
           </div>
         </div>
       </div>
