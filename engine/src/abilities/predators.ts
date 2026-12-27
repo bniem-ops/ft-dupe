@@ -3,7 +3,7 @@
 // is the one single-use, player-activated Loot Drop among these — its
 // grant already works (phase 4's lootDrops tracking); activating it is
 // deferred to phase 7's held-effect-playing mechanism.
-import { Stage, rollDie, CombatContext, RNG, CombatStageResult } from '../types.js';
+import { PlayerState, Stage, rollDie, CombatContext, RNG, CombatStageResult } from '../types.js';
 import { loadGrubCards, parseIntField } from '../data.js';
 import { activeWeatherName } from './weather.js';
 import { peekRollIntercept } from './chickens.js';
@@ -302,8 +302,11 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
   },
 };
 
+// Every Loot Drop printed "(multi-use)" can be used this many times per game.
+const MULTI_USE_LIMIT = 3;
+
 export const PREDATOR_LOOT: Record<string, PredatorLoot> = {
-  'Hens Gruber': { returnAttackReduction: 1 }, // Bandit Mask (multi-use, passive)
+  'Hens Gruber': { returnAttackReduction: 1, maxUses: MULTI_USE_LIMIT }, // Bandit Mask (passive; an attack it softens spends a use)
   'Shere Corn': { permanentMaxHealthBonus: 1 }, // Signature Cloak
   'Ursula Bone': { permanentAttackBonus: 1 }, // Brass Knuckles
   Eggsmeralda: { stash: { resource: 'egg', startingAmount: 3 } }, // Egg Stash
@@ -312,11 +315,52 @@ export const PREDATOR_LOOT: Record<string, PredatorLoot> = {
   'Professor Moltiarty': { activatableAttackReduction: { amount: 1 } }, // Gas Mask
   'Owl Coopone': { neverMissesAttacks: true }, // Monocle
   Chicksune: { rerollPredatorEffectKeepBest: true }, // Fox's Staff
-  Coopella: { everyoneAtLocationRefreshExtraAction: true }, // Chamberstick
-  "Hendel's Mother": { freeDrawBonusCardForSelfOrTeammate: true }, // Cave Hoard
-  'Chew Bawka': { healEveryoneAtLocation: 1 }, // Healing Poultice
-  'Weasma and Clawnk': { freeMoveForSelfOrNearby: true }, // Secret Tunnels
+  Coopella: { everyoneAtLocationRefreshExtraAction: true, maxUses: MULTI_USE_LIMIT }, // Chamberstick
+  "Hendel's Mother": { freeDrawBonusCardForSelfOrTeammate: true, maxUses: MULTI_USE_LIMIT }, // Cave Hoard
+  'Chew Bawka': { healEveryoneAtLocation: 1, maxUses: MULTI_USE_LIMIT }, // Healing Poultice
+  'Weasma and Clawnk': { freeMoveForSelfOrNearby: true, maxUses: MULTI_USE_LIMIT }, // Secret Tunnels
   'Sheriff of Rottingham': { dungeonKeys: true }, // Dungeon Keys
   'Gravekeeper Fowl': { selfRevive: true }, // Gravekeeper's Light
-  Layonardo: { grantsWeatherImmunityForTurn: true }, // Portable House
+  Layonardo: { grantsWeatherImmunityForTurn: true, maxUses: MULTI_USE_LIMIT }, // Portable House
 };
+
+// Uses left on a held Loot Drop. A multi-use card with no counter is
+// untouched: it was won or dealt in a game saved before the limit.
+export function lootUsesLeft(player: Pick<PlayerState, 'lootDrops' | 'lootCharges'>, predatorName: string): number {
+  if (!player.lootDrops.includes(predatorName)) return 0;
+  return player.lootCharges?.[predatorName] ?? PREDATOR_LOOT[predatorName]?.maxUses ?? 0;
+}
+
+export function spendLootUse(player: PlayerState, predatorName: string): PlayerState {
+  const left = lootUsesLeft(player, predatorName);
+  if (left < 1) throw new Error(`${predatorName}'s Loot Drop has no uses left`);
+  return { ...player, lootCharges: { ...player.lootCharges, [predatorName]: left - 1 } };
+}
+
+// What held Loot adds to a chicken's printed stats, for whenever those are
+// read afresh: on level up and on coming back from the dead.
+export function lootStatBonus(player: Pick<PlayerState, 'lootDrops'>): { attack: number; maxHealth: number } {
+  return {
+    attack: player.lootDrops.reduce((sum, name) => sum + (PREDATOR_LOOT[name]?.permanentAttackBonus ?? 0), 0),
+    maxHealth: player.lootDrops.reduce((sum, name) => sum + (PREDATOR_LOOT[name]?.permanentMaxHealthBonus ?? 0), 0),
+  };
+}
+
+// Hands a player a Loot Drop, ready to use, whether won from a Predator or
+// dealt at setup (difficulty 1). A second copy of a card adds its uses to
+// what's left of the first.
+export function grantLootDrop(player: PlayerState, predatorName: string): PlayerState {
+  const loot = PREDATOR_LOOT[predatorName];
+  const attackBonus = loot?.permanentAttackBonus ?? 0;
+  const healthBonus = loot?.permanentMaxHealthBonus ?? 0;
+  const singleUse = loot?.activatableAttackReduction || loot?.dungeonKeys || loot?.selfRevive;
+  const uses = loot?.stash?.startingAmount ?? loot?.chargedRangedAttack?.charges ?? loot?.maxUses ?? (singleUse ? 1 : 0);
+  return {
+    ...player,
+    lootDrops: [...player.lootDrops, predatorName],
+    attackStrength: player.attackStrength + attackBonus,
+    maxHealth: player.maxHealth + healthBonus,
+    health: player.health + healthBonus,
+    lootCharges: uses ? { ...player.lootCharges, [predatorName]: lootUsesLeft(player, predatorName) + uses } : player.lootCharges,
+  };
+}

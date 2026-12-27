@@ -97,7 +97,7 @@ export function HowToPlay({ onClose }) {
             <div class="dossier-flavor-text">
               Grubs aren't required to win, but they help — no hand limit, single-use, playable any time for no
               action cost. A Predator's max health is set by a multiplier on its card times your player count;
-              whoever lands the killing blow keeps its Loot Drop. Three Predators are revealed at setup; the 4th
+              whoever lands the killing blow keeps its Loot Drop. A multi-use one lasts 3 uses. Three Predators are revealed at setup; the 4th
               (the Boss) stays face down until the last regular one falls.
             </div>
           </div>

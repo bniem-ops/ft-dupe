@@ -33,8 +33,8 @@ import { dealFaceUp } from './grubs.js';
 import { bossHealthBonus } from './setup.js';
 import { activeWeatherEffect, redrawWeatherCard } from './abilities/weather.js';
 import { getActiveChickenAbilities, nearbyAuraPredatorRollPenalty, applyRollIntercept, peekRollIntercept } from './abilities/chickens.js';
-import { PREDATOR_EFFECTS, PREDATOR_LOOT } from './abilities/predators.js';
-import { GRUB_DEFEND_EFFECTS } from './abilities/grubCards.js';
+import { PREDATOR_EFFECTS, PREDATOR_LOOT, grantLootDrop, lootUsesLeft, spendLootUse } from './abilities/predators.js';
+import { GRUB_DEFEND_EFFECTS, heldUpgrades } from './abilities/grubCards.js';
 
 // Coopella's "redraw on Fair/Sunny/Snow" clause — the guaranteed-positive
 // card per season, same mapping setup.ts's setupWeather uses.
@@ -68,8 +68,7 @@ function defaultWeatherEffect(ctx: CombatContext, rng: RNG): CombatStageResult {
 }
 
 // Default targetEffect hook: the target Predator's own roll-table effect
-// (docs/rules-audit.md's "executable now" predator items) plus any
-// passive Loot Drop modifiers the attacker holds.
+// (docs/rules-audit.md's "executable now" predator items).
 function defaultTargetEffect(ctx: CombatContext, rng: RNG): CombatStageResult {
   if (ctx.targetType === 'grub') {
     const side = ctx.targetId as 'inside' | 'outside';
@@ -159,11 +158,6 @@ function defaultTargetEffect(ctx: CombatContext, rng: RNG): CombatStageResult {
     }
   }
 
-  for (const lootName of attacker.lootDrops) {
-    const reduction = PREDATOR_LOOT[lootName]?.returnAttackReduction;
-    if (reduction) result.returnAttackDelta = (result.returnAttackDelta ?? 0) - reduction;
-  }
-
   return result;
 }
 
@@ -186,8 +180,9 @@ function defaultChickenAbilities(ctx: CombatContext, rng: RNG): CombatStageResul
     result.dodged = true;
     result.reflectReturnAttackToPredator = true;
   }
-  if (ctx.targetType === 'predator' && attacker.permanentReturnAttackReductionRoll) {
-    const { threshold, amount } = attacker.permanentReturnAttackReductionRoll;
+  const reductionRoll = heldUpgrades(attacker).returnAttackReductionRoll;
+  if (ctx.targetType === 'predator' && reductionRoll) {
+    const { threshold, amount } = reductionRoll;
     const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
     if (roll >= threshold) result.returnAttackDelta = (result.returnAttackDelta ?? 0) - amount;
   }
@@ -234,7 +229,7 @@ export function applyDamageAndMaybeDeath(player: PlayerState, damage: number): P
   // this one function (combat return attacks, weather/Bird Flu damage,
   // splash damage, card/reward health costs).
   if (damaged.lootDrops.includes('Gravekeeper Fowl') && (damaged.lootCharges['Gravekeeper Fowl'] ?? 0) > 0) {
-    return { ...damaged, health: 1, lootCharges: { ...damaged.lootCharges, 'Gravekeeper Fowl': 0 } };
+    return { ...damaged, health: 1, lootCharges: { ...damaged.lootCharges, 'Gravekeeper Fowl': damaged.lootCharges['Gravekeeper Fowl'] - 1 } };
   }
   return applyDeath(damaged);
 }
@@ -272,6 +267,14 @@ function resolvePredatorAttack(
   // Gas Mask (Loot Drop): -1 to this predator's return attack for the rest
   // of the day it was used on — reset daily in turn.ts's advanceDay.
   returnAttack = Math.max(0, returnAttack - attackerBeforeCombat.pendingIncomingDamageReduction - predator.returnAttackReductionToday);
+  // Bandit Mask (Loot Drop): spends a use only when it takes something off,
+  // so it comes after everything else that lowers the return attack. A
+  // fixed-damage roll outcome ignores it, as it does every other modifier.
+  let maskUsed: string | null = null;
+  if (effects.returnAttackOverride == null && returnAttack > 0) {
+    maskUsed = attackerBeforeCombat.lootDrops.find((n) => PREDATOR_LOOT[n]?.returnAttackReduction && lootUsesLeft(attackerBeforeCombat, n) > 0) ?? null;
+    if (maskUsed) returnAttack = Math.max(0, returnAttack - PREDATOR_LOOT[maskUsed].returnAttackReduction!);
+  }
 
   // Wasp Swarm (Grub Reward): "Dodge Predator attack, then base Predator
   // return attack is dealt to the Predator" — reflected damage stacks on
@@ -296,7 +299,7 @@ function resolvePredatorAttack(
   );
 
   const player = getPlayer(state.players, playerId);
-  let updatedPlayer = player;
+  let updatedPlayer = maskUsed ? spendLootUse(player, maskUsed) : player;
 
   // Misdirection / Eggpire Strikes Back: pre-committed resource spend to
   // reduce the return attack about to land.
@@ -448,20 +451,7 @@ function grantPredatorDefeatConsequences(
   predatorName: string,
   killerId: string,
 ): GameState {
-  let killer = getPlayer(state.players, killerId);
-  killer = { ...killer, lootDrops: [...killer.lootDrops, predatorName] };
-  const loot = PREDATOR_LOOT[predatorName];
-  if (loot?.permanentAttackBonus) {
-    killer = { ...killer, attackStrength: killer.attackStrength + loot.permanentAttackBonus };
-  }
-  if (loot?.permanentMaxHealthBonus) {
-    killer = { ...killer, maxHealth: killer.maxHealth + loot.permanentMaxHealthBonus, health: killer.health + loot.permanentMaxHealthBonus };
-  }
-  if (loot?.stash) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: loot.stash.startingAmount } };
-  if (loot?.chargedRangedAttack) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: loot.chargedRangedAttack.charges } };
-  if (loot?.activatableAttackReduction) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: 1 } };
-  if (loot?.dungeonKeys) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: 1 } };
-  if (loot?.selfRevive) killer = { ...killer, lootCharges: { ...killer.lootCharges, [predatorName]: 1 } };
+  let killer = grantLootDrop(getPlayer(state.players, killerId), predatorName);
 
   let bonusDeck = state.bonusDeck;
   // Revenge: "present" means at the Predator's location when it falls —
@@ -743,7 +733,7 @@ function applyNotReallyAMiss(state: GameState, attackerId: string): GameState {
 
   if (getActiveChickenAbilities(attacker.chickenName, attacker.stage).some((a) => a.missDrawsBonusCard)) {
     const current = getPlayer(players, attackerId);
-    if (current.permanentNoBonusCardHandLimit || current.bonusCardHand.length < current.bonusCardHandLimit) {
+    if (heldUpgrades(current).noBonusCardHandLimit || current.bonusCardHand.length < current.bonusCardHandLimit) {
       let { drawPile, discard } = bonusDeck;
       if (drawPile.length === 0) {
         drawPile = [...discard];

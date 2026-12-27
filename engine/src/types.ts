@@ -236,15 +236,11 @@ export interface PlayerState {
   // twice on your turn, lay an egg" — counts per action type, reset in
   // startTurn.
   actionCountsThisTurn: Record<string, number>;
-  // Permanent Grub Reward upgrades (docs/rules-audit.md's "Permanent
-  // Upgrade" rewards) — applied once at play time, checked every time
-  // afterward, same treatment as phase 6's permanent Loot Drop patches.
-  permanentEggProductionBonus: number; // Caterpillar — added to the production roll before the threshold check
-  permanentReturnAttackReductionRoll: { threshold: number; amount: number } | null; // Roly Poly
-  permanentNoBonusCardHandLimit: boolean; // Large Spider
+  // Grub Rewards that last until the weather changes. "Permanent Upgrade"
+  // Grubs aren't stored here: holding the card is what counts, see
+  // heldUpgrades in abilities/grubCards.ts.
   permanentForageBonusUntilNextWeather: number; // Lizard — cleared when a new weather card is drawn
   permanentWeatherImmuneUntilNextCard: boolean; // Lunar Moth — cleared when a new weather card is drawn
-  permanentTagAlongUnlocked: boolean; // Garden Snail — see the tagAlong action
   // Phase 9: revival flow. A dead player with choices pending stays
   // alive: false until completeRevival resolves — avoids a transient
   // "revived but no stats yet" state that startTurn could otherwise hit.

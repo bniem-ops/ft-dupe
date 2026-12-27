@@ -52,9 +52,12 @@ export interface PredatorLoot {
   neverMissesAttacks?: boolean; // Monocle — the holder's own attacks are never dodged/whiffed by the target
   rerollPredatorEffectKeepBest?: boolean; // Fox's Staff — roll the Predator-effect roll twice, keep the lower (milder) result
 
+  // "(multi-use)" cards: how many times one can be used, counted down in
+  // PlayerState.lootCharges (see lootUsesLeft/spendLootUse).
+  maxUses?: number;
+
   // Phase 11c: action-economy exceptions, all "free action, multi-use" per
-  // their card text — no charge counter needed, just gated on holding the
-  // Loot Drop (checked directly against PlayerState.lootDrops).
+  // their card text, limited by maxUses above.
   everyoneAtLocationRefreshExtraAction?: boolean; // Chamberstick
   freeDrawBonusCardForSelfOrTeammate?: boolean; // Cave Hoard
   healEveryoneAtLocation?: number; // Healing Poultice — amount per player
@@ -205,8 +208,8 @@ export interface CardEffect {
   rerollNextOwnRoll?: boolean; // pending — pendingRerollNextRoll
   ignoresPredatorRollEffectsNextAttack?: boolean; // Scorpion — pending, pendingIgnorePredatorRoll
   reflectsReturnAttackNextAttack?: boolean; // Wasp Swarm — pending, pendingReflectReturnAttack
-  // Permanent, one-time-patch Grub Rewards (same treatment as phase 6's
-  // permanent Loot Drop stat boosts).
+  // "Permanent Upgrade" Grub Rewards work while the card is held (see
+  // heldUpgrades), except the two that end with the weather.
   permanentEggProductionBonus?: number; // Caterpillar
   permanentReturnAttackReductionRoll?: { threshold: number; amount: number }; // Roly Poly
   permanentNoBonusCardHandLimit?: boolean; // Large Spider

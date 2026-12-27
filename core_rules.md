@@ -82,6 +82,8 @@ Other combat notes:
   (final) stage, health multiplier +3.
 - Defeating a Predator awards its **Loot Drop** (single-use, multi-use, or
   permanent) to whoever landed the final blow.
+- A multi-use Loot Drop has 3 uses for the whole game. Bandit Mask works by
+  itself, and each Predator attack it lowers spends one use.
 
 ## Grubs
 
@@ -89,6 +91,8 @@ Other combat notes:
   Grub deck/discard.
 - No hand limit on Grubs. Single-use like Bonus Cards unless stated
   otherwise, playable any time, no action cost.
+- A Grub marked Permanent Upgrade works for as long as you hold it, with
+  nothing to play. The same goes for permanent Loot Drops.
 - One Grub must be discarded (Inside or Outside, player's choice) at the
   end of every day.
 - When both decks are empty, reshuffle the combined discard and redeal into

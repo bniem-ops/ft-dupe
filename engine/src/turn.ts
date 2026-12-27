@@ -3,6 +3,7 @@
 // levelUpPredators. Weather/chicken-ability effects (phase 6) are wired
 // in via engine/src/abilities/ — see activeWeatherEffect and
 // getActiveChickenAbilities below.
+import { heldUpgrades } from './abilities/grubCards.js';
 import { GameState, PlayerState, Season, SeasonPhase, GrubDecksState, RNG, rollDie } from './types.js';
 import { chickenStage } from './data.js';
 import { getPlayer, replacePlayer } from './helpers.js';
@@ -97,7 +98,7 @@ export function computeProductionRoll(
   const abilities = getActiveChickenAbilities(player.chickenName, player.stage);
   const totalRolls = 1 + abilities.reduce((sum, a) => sum + (a.extraProductionRolls ?? 0), 0);
   const battleCryBonus = nearbyAuraTeammateRollBonus(state, player.id); // Battle Cry
-  const bonus = player.permanentEggProductionBonus + battleCryBonus;
+  const bonus = heldUpgrades(player).eggProductionBonus + battleCryBonus;
   const hadPreCommit = !!player.pendingRollIntercept || player.pendingRerollNextRoll;
 
   if (

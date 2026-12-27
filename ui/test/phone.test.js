@@ -71,5 +71,8 @@ test('Loot that can be used says how, and runs out', () => {
   }
   assert.equal(lootUse('Cleopoultra', 0).spent, true);
   assert.equal(lootUse('Cleopoultra', 2).spent, false);
-  assert.equal(lootUse('Hens Gruber'), null); // works by itself
+  assert.equal(lootUse('Chew Bawka', 1).left, '1 use left');
+  assert.equal(lootUse('Chew Bawka', 0).spent, true);
+  assert.deepEqual(lootUse('Hens Gruber', 2), { passive: true, left: '2 uses left', spent: false }); // works by itself
+  assert.equal(lootUse('Owl Coopone'), null); // works by itself, and never runs out
 });

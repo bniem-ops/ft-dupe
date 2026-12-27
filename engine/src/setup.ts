@@ -15,6 +15,7 @@ import {
   RNG,
 } from './types.js';
 import { getActiveChickenAbilities } from './abilities/chickens.js';
+import { grantLootDrop } from './abilities/predators.js';
 import {
   chickenStage,
   findPredator,
@@ -341,15 +342,11 @@ function createPlayer(id: string, chickenName: string, startingLocation: Locatio
     pendingReflectReturnAttack: false,
     pendingRollIntercept: null,
     pendingProductionReveal: null,
-    permanentEggProductionBonus: 0,
-    permanentReturnAttackReductionRoll: null,
-    permanentNoBonusCardHandLimit: false,
     permanentForageBonusUntilNextWeather: 0,
     permanentWeatherImmuneUntilNextCard: false,
     pendingRevivalChoices: null,
     justRevivedPendingFirstTurn: false,
     lootCharges: {},
-    permanentTagAlongUnlocked: false,
     pendingBorrowedAbility: null,
     pendingMayActAsInsideThisTurn: false,
     pendingFreeMove: false,
@@ -393,9 +390,7 @@ export function createGame(config: GameConfig): GameState {
     const allLootDropPredators = loadPredators()
       .filter((p) => p.name && p.lootDrop)
       .map((p) => p.name as string);
-    for (const player of players) {
-      player.lootDrops.push(pick(allLootDropPredators, config.rng));
-    }
+    players = players.map((player) => grantLootDrop(player, pick(allLootDropPredators, config.rng)));
   }
 
   let bonusDeck: BonusDeckState = { drawPile: shuffle([...Array(66).keys()], config.rng), discard: [] };

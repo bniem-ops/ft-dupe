@@ -81,19 +81,21 @@ export function lootUse(name, charges = 0) {
   if (loot.dungeonKeys) {
     return { label: 'Use the keys', left: 'One use', spent: charges < 1, who: 'nearby', whoAlways: true, action: ({ who }) => ({ type: 'useDungeonKeys', targetPlayerId: who }) };
   }
-  if (loot.everyoneAtLocationRefreshExtraAction) return { label: 'Refresh everyone here', action: () => ({ type: 'useChamberstick' }) };
+  const limit = { left: `${plural(charges, 'use')} left`, spent: charges < 1 };
+  if (loot.everyoneAtLocationRefreshExtraAction) return { label: 'Refresh everyone here', ...limit, action: () => ({ type: 'useChamberstick' }) };
   if (loot.freeDrawBonusCardForSelfOrTeammate) {
-    return { label: 'Draw a bonus card', who: 'nearby', action: ({ who }) => ({ type: 'useCaveHoard', targetPlayerId: who }) };
+    return { label: 'Draw a bonus card', ...limit, who: 'nearby', action: ({ who }) => ({ type: 'useCaveHoard', targetPlayerId: who }) };
   }
   if (loot.healEveryoneAtLocation) {
-    return { label: `Heal everyone here ${plural(loot.healEveryoneAtLocation, 'heart')}`, action: () => ({ type: 'useHealingPoultice' }) };
+    return { label: `Heal everyone here ${plural(loot.healEveryoneAtLocation, 'heart')}`, ...limit, action: () => ({ type: 'useHealingPoultice' }) };
   }
   if (loot.freeMoveForSelfOrNearby) {
-    return { label: 'Move for free', who: 'nearby', place: true, action: ({ who, place }) => ({ type: 'useSecretTunnels', destination: place, targetPlayerId: who }) };
+    return { label: 'Move for free', ...limit, who: 'nearby', place: true, action: ({ who, place }) => ({ type: 'useSecretTunnels', destination: place, targetPlayerId: who }) };
   }
   if (loot.grantsWeatherImmunityForTurn) {
-    return { label: 'Ignore the weather for a turn', who: 'nearby', whoAlways: true, action: ({ who }) => ({ type: 'usePortableHouse', targetPlayerId: who }) };
+    return { label: 'Ignore the weather for a turn', ...limit, who: 'nearby', whoAlways: true, action: ({ who }) => ({ type: 'usePortableHouse', targetPlayerId: who }) };
   }
+  if (loot.returnAttackReduction) return { passive: true, ...limit };
   if (loot.selfRevive) return { passive: true, spent: charges < 1 };
   return null;
 }
