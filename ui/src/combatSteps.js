@@ -41,6 +41,22 @@ export function cleanEffectText(text) {
   return (text ?? '').trim().replace(/^["“]+|["”]+$/g, '').trim();
 }
 
+// What a combat roll is for, in the few words that fit before the die lands.
+export function rollStakes(roll) {
+  const on = roll.triggersOn ? `${roll.triggersOn.replace('-', '–')}: ` : '';
+  switch (roll.kind) {
+    case 'fogDodge':
+      return `${on}the attack misses`;
+    case 'evasion':
+      return `${on}dodge the return attack`;
+    case 'revive':
+      return `${on}it gets back up`;
+    default:
+      // The card's text can run two quoted lines together.
+      return on + cleanEffectText(roll.effectText).replace(/["“”]\s*/g, '. ') || '…';
+  }
+}
+
 function rollCaption(roll, name) {
   const effect = cleanEffectText(roll.effectText);
   switch (roll.kind) {
@@ -56,6 +72,10 @@ function rollCaption(roll, name) {
       return roll.triggered
         ? { title: roll.targetName, text: 'It is getting back up!' }
         : { title: roll.targetName, text: 'It stays down.' };
+    case 'returnReduction':
+      return { title: 'Roly Poly', text: roll.triggered ? 'The return attack is weaker.' : 'No help this time.' };
+    case 'damageHeal':
+      return { title: 'Berserker', text: roll.triggered ? `${name} shrugs some of it off!` : 'No healing this time.' };
     default:
       return { title: `${roll.targetName}’s effect`, text: roll.triggered ? effect || 'It triggers!' : 'No effect.' };
   }
@@ -75,7 +95,7 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
     steps.push({ impactAt: 0, sounds: [], ...step, before, after: { attackerHealth, targetHealth } });
   }
 
-  function addRoll(roll) {
+  function addRoll(roll, next) {
     const caption = rollCaption(roll, name);
     add({
       kind: 'roll',
@@ -84,9 +104,11 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
       duration: TIMING.tumble + TIMING.rollHold,
       impactAt: TIMING.tumble,
       title: caption.title,
+      waiting: rollStakes(roll),
       text: caption.text,
+      pops: roll.healed > 0 ? [{ side: 'attacker', text: `+${roll.healed}`, tone: 'heal' }] : [],
       sounds: [{ name: 'rattle', at: 0 }, { name: 'land', at: TIMING.tumble }],
-    });
+    }, next);
   }
 
   add({
@@ -97,7 +119,11 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
     sounds: [{ name: 'cluck', at: 80 }],
   });
 
-  rolls.filter((r) => r.kind !== 'revive').forEach(addRoll);
+  // Two kinds are rolled later on: Berserker once the damage has landed, and
+  // a revive once the target is down.
+  const healRolls = rolls.filter((r) => r.kind === 'damageHeal');
+  const healed = healRolls.reduce((sum, r) => sum + (r.healed ?? 0), 0);
+  rolls.filter((r) => r.kind !== 'revive' && r.kind !== 'damageHeal').forEach((r) => addRoll(r));
 
   // The chicken's own attack.
   const lostInFog = o.missed && rolls.some((r) => r.kind === 'fogDodge' && r.triggered);
@@ -149,7 +175,8 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
       text: o.damageShielded > 0 ? `A held Grub absorbs ${o.damageShielded}.` : '',
       pops: [{ side: 'attacker', text: `−${o.damageTaken}`, tone: 'damage' }],
       sounds: [{ name: 'whoosh', at: 60 }, { name: 'claw', at: TIMING.impactAt }],
-    }, { attackerHealth: o.attackerHealthAfter });
+    }, { attackerHealth: o.attackerHealthAfter - healed });
+    healRolls.forEach((r) => addRoll(r, { attackerHealth: attackerHealth + (r.healed ?? 0) }));
   } else if ((o.dodged && !lostInFog) || o.damageShielded > 0) {
     add({
       kind: 'counter',
@@ -185,7 +212,7 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
       text: '',
       sounds: [{ name: 'victory', at: 0 }],
     });
-    rolls.filter((r) => r.kind === 'revive').forEach(addRoll);
+    rolls.filter((r) => r.kind === 'revive').forEach((r) => addRoll(r));
     if (o.revivedWithHealth != null) {
       add({
         kind: 'revive',

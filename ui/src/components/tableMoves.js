@@ -1,6 +1,6 @@
 // Moves the pieces on the table: tokens walk, eggs drop into the nest, food
 // hops from place to bowl, cards slide off the deck, Grubs turn over, the
-// everyday die rolls. smallMoves.js says what moved; this decides how it
+// everyday dice roll. smallMoves.js says what moved; this decides how it
 // looks and sounds.
 //
 // It draws over the board and never takes a tap or holds up a turn. The
@@ -22,6 +22,8 @@ import { RollingDie } from './combatScene.js';
 const DIE_TUMBLE = 850;
 const DIE_READ = 350; // time to read the result before anything comes of it
 const DIE_STAYS = 1500;
+const LAST_DIE_READ = 1000; // before a scene may cover the last one
+const CARD_FIRST = 1200; // a played card is seen before the dice it rolls
 const FLIGHT = 480;
 const GAP = 95; // between one egg and the next
 const MOST_PIECES = 5; // a bigger gain shares itself out between these
@@ -96,12 +98,23 @@ function arc(a, b, height, { spin = 0, fromScale = 1, toScale = 1 } = {}) {
 
 // Starts playing and returns { finish }. finish() can be called at any time,
 // and puts everything where it ends up.
-function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie, onEnd }) {
+function play(batch, { layer, state, myPlayerId, factor, still, resting, setDice, onEnd }) {
   const timers = [];
   const animations = [];
   const tidyUp = [];
   const owed = pendingGains(batch.moves);
   let ended = false;
+  // This batch's dice as they should be on screen: the first `thrown` of
+  // them, the first `landed` of those showing their result.
+  const dice = batch.moves.filter((m) => m.kind === 'die');
+  let allLanded = dice.length === 0;
+  const showDice = (thrown, landed) => {
+    if (allLanded) return; // and by now perhaps cleared away
+    const mine = dice.slice(0, thrown).map((d, i) => ({ key: `${batch.key}-${i}`, batch, entry: d.entry, landed: i < landed || d.settled }));
+    allLanded = landed === dice.length;
+    const group = { batch, dice: mine, done: allLanded };
+    setDice((groups) => (groups.some((g) => g.batch === batch) ? groups.map((g) => (g.batch === batch ? group : g)) : [...groups, group]));
+  };
   let underway = 1; // timers and animations still to come; the batch ends at none
 
   const settle = () => {
@@ -151,7 +164,8 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
     animations.forEach((a) => a.cancel());
     tidyUp.forEach((run) => run());
     owed.forEach(([playerId, what, amount]) => amount > 0 && release(playerId, what, amount));
-    setDie((die) => (die?.batch === batch ? { ...die, landed: true } : die));
+    // Cut short, every die still shows what it came to.
+    showDice(dice.length, dice.length);
     onEnd();
   }
 
@@ -456,37 +470,53 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
   }
 
   // With animations off, the numbers change at once and one sound says what
-  // happened. The die still shows its result.
-  const die = batch.moves.find((m) => m.kind === 'die');
+  // happened. The dice still show their results.
   if (still) {
-    if (die) setDie({ batch, entry: die.entry, landed: true });
+    showDice(dice.length, dice.length);
     const quiet = { walk: 'step', gain: 'grain', spend: 'peck', draw: 'deal', play: 'deal', discard: 'deal', claim: 'deal', grub: 'page', hurt: 'hit', arrive: 'peep' };
     const first = batch.moves.find((m) => m.kind !== 'die');
     if (first?.kind === 'health') playSound(first.amount > 0 ? 'mend' : 'ouch');
     else if (first) playSound(first.what === 'eggs' && first.kind === 'gain' ? 'egg' : quiet[first.kind]);
-    finish();
+    if (dice.length > 0) {
+      // Whatever comes next waits until they've been read.
+      owed.forEach((o) => {
+        release(...o);
+        o[2] = 0;
+      });
+      at(DIE_STAYS, () => {});
+      settle();
+    } else {
+      finish();
+    }
     return { finish };
   }
 
-  let start = 0;
-  if (die) {
-    const lands = die.settled ? 0 : DIE_TUMBLE;
-    setDie({ batch, entry: die.entry, landed: die.settled });
-    if (!die.settled) {
-      playSound('rattle');
-      at(lands, () => {
-        playSound('land');
-        setDie((d) => (d?.batch === batch ? { ...d, landed: true } : d));
-      });
-    }
-    start = lands + DIE_READ;
-  }
-  // Whatever a played card gives comes out of it once it's on the table.
   const card = batch.moves.find((m) => m.kind === 'play');
+  // One at a time, each staying up beside the next. What a player's roll
+  // brings them follows their own last die, not everyone's.
+  let start = card && dice.length > 0 ? CARD_FIRST : 0;
+  const readBy = new Map();
+  dice.forEach((die, i) => {
+    const lands = start + (die.settled ? 0 : DIE_TUMBLE);
+    if (start === 0) showDice(i + 1, i);
+    else at(start, () => showDice(i + 1, i));
+    if (!die.settled) {
+      if (start === 0) playSound('rattle');
+      else at(start, () => playSound('rattle'));
+      at(lands, () => playSound('land'));
+    }
+    at(lands, () => showDice(i + 1, i + 1));
+    start = lands + DIE_READ;
+    readBy.set(die.entry.playerId, start);
+  });
+  // Long enough to read the last one, before any scene takes over.
+  if (dice.length > 0) at(start - DIE_READ + LAST_DIE_READ, () => {});
+  // Whatever a played card gives comes out of it once it's on the table.
   let draws = 0;
   for (const move of batch.moves) {
-    let when = start;
-    if (card && move !== card) when += 700;
+    let when = readBy.get(move.playerId) ?? start;
+    if (card && move === card) when = 0;
+    else if (card && dice.length === 0) when += 700;
     if (move.kind === 'draw') when += draws++ * 260;
     // The die isn't on the page yet, so what comes out of it has to wait to
     // find it. The rest sets up now: a token about to walk mustn't be seen
@@ -498,15 +528,21 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDie,
   return { finish };
 }
 
-function TableDie({ entry, landed, factor }) {
+// One roll and what it's for. High Producer's two production dice count as
+// one roll, so they share a label.
+function TableDie({ entry, landed, factor, who }) {
   const { title, waiting, result, good } = dieCaption(entry);
-  const dice = entry.type === 'productionRoll' ? productionResult(entry).dice : [{ roll: entry.roll, hit: good }];
+  const isProduction = entry.type === 'productionRoll';
+  const faces = isProduction ? productionResult(entry).dice : [{ roll: entry.roll, hit: good }];
   return html`
-    <div class=${`table-die ${landed ? 'has-landed' : ''}`} style=${{ left: `${dieLeft()}px` }}>
-      <div class="table-die-dice" data-spot="die">
-        ${dice.map(({ roll, hit }, i) => html`<${RollingDie} key=${i} roll=${roll} triggered=${hit} landed=${landed} factor=${factor} />`)}
+    <div class=${`table-die ${landed ? 'has-landed' : ''}`}>
+      <div class="table-die-dice" data-spot=${isProduction ? 'die' : null}>
+        ${faces.map(({ roll, hit }, i) => html`<${RollingDie} key=${i} roll=${roll} triggered=${hit} landed=${landed} factor=${factor} />`)}
       </div>
-      <div class="table-die-label" role="status"><b>${title}</b> ${landed ? result : waiting}</div>
+      <div class="table-die-label" role="status">
+        <b>${title}</b> <span>${landed ? result : waiting}</span>
+        ${who && html`<small>${who}</small>`}
+      </div>
     </div>
   `;
 }
@@ -539,12 +575,13 @@ const actors = (batch) => new Set(batch.moves.map((m) => m.playerId ?? m.entry?.
 // batches: [{ key, moves }], oldest first. waiting: true while something
 // covers the board, so there's nobody to see them. onDone(batch) takes one
 // off the list; taking one off from outside stops it.
-export function TableMoves({ batches, waiting, state, myPlayerId, onDone }) {
+export function TableMoves({ batches, waiting, state, myPlayerId, playerNames, onDone }) {
   const { still, factor } = useMotion();
   const layerRef = useRef(null);
   const running = useRef(new Map()).current; // batch -> what play() returned
   const resting = useRef(new Map()).current;
-  const [die, setDie] = useState(null);
+  const [diceGroups, setDice] = useState([]); // one per batch: { batch, dice, done }
+  const clearing = useRef(new Map()).current; // batch -> timer that takes its dice away
 
   // Before the browser paints, so nothing is seen at its destination before
   // it has set off.
@@ -573,7 +610,7 @@ export function TableMoves({ batches, waiting, state, myPlayerId, onDone }) {
         factor,
         still,
         resting,
-        setDie,
+        setDice,
         onEnd() {
           running.delete(batch);
           onDone(batch);
@@ -586,15 +623,32 @@ export function TableMoves({ batches, waiting, state, myPlayerId, onDone }) {
 
   useEffect(() => noteStanding(state, resting), [state]);
 
+  // Dice stay up for a moment after a batch's last one lands, even if the
+  // next batch has started: a quick player still gets to read them.
   useEffect(() => {
-    if (!die?.landed) return undefined;
-    const timer = setTimeout(() => setDie(null), DIE_STAYS * (still ? 1.4 : Math.max(factor, 0.7)));
-    return () => clearTimeout(timer);
-  }, [die]);
+    for (const { batch, done } of diceGroups) {
+      if (!done || clearing.has(batch)) continue;
+      const clear = () => {
+        clearing.delete(batch);
+        setDice((groups) => groups.filter((g) => g.batch !== batch));
+      };
+      clearing.set(batch, setTimeout(clear, DIE_STAYS * (still ? 1.4 : Math.max(factor, 0.7))));
+    }
+  }, [diceGroups]);
+  useEffect(() => () => clearing.forEach(clearTimeout), []);
+
+  const dice = diceGroups.flatMap((g) => g.dice);
+  const together = state.players.length > 1; // so say whose roll it was
 
   return html`
     <div class="table-moves" style=${{ '--pace': factor }}>
-      ${die && !waiting && html`<${TableDie} key=${die.batch.key} entry=${die.entry} landed=${die.landed} factor=${factor} />`}
+      ${dice.length > 0 &&
+      !waiting &&
+      html`<div class="table-dice" style=${{ left: `${dieLeft()}px` }}>
+        ${dice.map(
+          (d) => html`<${TableDie} key=${d.key} entry=${d.entry} landed=${d.landed} factor=${factor} who=${together && (playerNames?.[d.entry.playerId] ?? d.entry.playerId)} />`,
+        )}
+      </div>`}
       <div ref=${layerRef} aria-hidden="true"></div>
     </div>
   `;

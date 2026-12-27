@@ -1,6 +1,6 @@
 // The 8 base actions from core_rules.md. Each validates location/cost/
 // stage requirements and consumes 1 of the turn's remaining actions.
-import { GameState, PlayerState, Location, OUTSIDE_LOCATIONS, Stage, rollDie, HeldGrubCard, GrubDecksState } from './types.js';
+import { GameState, PlayerState, Location, OUTSIDE_LOCATIONS, Stage, rollDie, HeldGrubCard, GrubDecksState, AbilityRollLogEntry } from './types.js';
 import { getPlayer, replacePlayer } from './helpers.js';
 import { addMeals } from './leveling.js';
 import { resolveCombat, applyDamageAndMaybeDeath, applyDirectPredatorDamage, applyDirectGrubDamage } from './combat.js';
@@ -115,12 +115,18 @@ function mayActAsInside(player: PlayerState): boolean {
   );
 }
 
+// Puts an ability's or card's rolls in the log, for the die on the table.
+function logRolls(state: GameState, rolls: AbilityRollLogEntry[]): GameState {
+  return rolls.length > 0 ? { ...state, actionLog: [...state.actionLog, ...rolls] } : state;
+}
+
 export function layEgg(state: GameState, playerId: string): GameState {
   const player = assertCanAct(state, playerId);
   if (!mayActAsInside(player)) throw new Error('Lay Egg requires being Inside (the Coop)');
   if (player.stage < 2) throw new Error('Chicks cannot Lay Egg');
 
   let eggsGained = 1;
+  const rolls: AbilityRollLogEntry[] = [];
   let rerollConsumed = false;
   let interceptedPlayer: PlayerState | null = null;
   const battleCryBonus = nearbyAuraTeammateRollBonus(state, player.id); // Battle Cry
@@ -137,15 +143,28 @@ export function layEgg(state: GameState, playerId: string): GameState {
         interceptedPlayer = applied.player;
       }
       const roll = baseRoll + battleCryBonus;
-      if (roll >= ability.layEggRoll.threshold) eggsGained = Math.max(eggsGained, 1 + ability.layEggRoll.bonusEggs); // Well-Laid Plans
+      const { threshold, bonusEggs } = ability.layEggRoll;
+      const triggered = roll >= threshold;
+      if (triggered) eggsGained = Math.max(eggsGained, 1 + bonusEggs); // Well-Laid Plans
+      rolls.push({
+        type: 'abilityRoll',
+        playerId,
+        name: 'Well-Laid Plans',
+        roll: baseRoll,
+        threshold,
+        ...(battleCryBonus && { bonus: battleCryBonus }),
+        triggered,
+        effectText: `${1 + bonusEggs} eggs`,
+      });
     }
   }
-  return withPlayer(state, {
+  const laid = withPlayer(state, {
     ...player,
     eggs: player.eggs + eggsGained,
     pendingRerollNextRoll: rerollConsumed ? false : player.pendingRerollNextRoll,
     pendingRollIntercept: interceptedPlayer ? null : player.pendingRollIntercept,
   });
+  return logRolls(laid, rolls);
 }
 
 export function heal(state: GameState, playerId: string, amount: number): GameState {
@@ -780,7 +799,9 @@ export function useWhereverAnyWeather(state: GameState, playerId: string): GameS
     roll = applied.roll;
     updated = applied.player;
   }
-  const marked: GameState = { ...state, players: replacePlayer(state.players, updated) };
+  const marked = logRolls({ ...state, players: replacePlayer(state.players, updated) }, [
+    { type: 'abilityRoll', playerId, name: 'Wherever, any Weather', roll, threshold: 4, triggered: roll >= 4, effectText: 'new weather' },
+  ]);
   if (roll < 4) return marked;
   return redrawWeatherCard(marked);
 }
@@ -997,6 +1018,7 @@ export function forage(state: GameState, playerId: string): GameState {
 
   const abilities = getOwnAndBorrowedAbilities(player);
   let food = 1;
+  const rolls: AbilityRollLogEntry[] = [];
   let rerollConsumed = false;
   let interceptedPlayer: PlayerState | null = null;
   const battleCryBonus = nearbyAuraTeammateRollBonus(state, player.id); // Battle Cry
@@ -1013,7 +1035,19 @@ export function forage(state: GameState, playerId: string): GameState {
         interceptedPlayer = applied.player;
       }
       const roll = baseRoll + battleCryBonus;
-      if (roll >= ability.forageRoll.threshold) food = Math.max(food, ability.forageRoll.bonusFood); // The Forager
+      const { threshold, bonusFood } = ability.forageRoll;
+      const triggered = roll >= threshold;
+      if (triggered) food = Math.max(food, bonusFood); // The Forager
+      rolls.push({
+        type: 'abilityRoll',
+        playerId,
+        name: 'The Forager',
+        roll: baseRoll,
+        threshold,
+        ...(battleCryBonus && { bonus: battleCryBonus }),
+        triggered,
+        effectText: `${bonusFood} food`,
+      });
     }
   }
   if (!player.foragedThisTurn && weather?.onFirstForageThisTurn) {
@@ -1021,7 +1055,7 @@ export function forage(state: GameState, playerId: string): GameState {
   }
   food += player.permanentForageBonusUntilNextWeather; // Lizard Grub Reward
 
-  return {
+  const foraged: GameState = {
     ...state,
     players: replacePlayer(state.players, {
       ...player,
@@ -1032,6 +1066,7 @@ export function forage(state: GameState, playerId: string): GameState {
     }),
     actionsRemainingThisTurn: state.actionsRemainingThisTurn - cost,
   };
+  return logRolls(foraged, rolls);
 }
 
 // --- "Free action" chicken abilities (phase 6) ----------------------------
@@ -1341,6 +1376,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
     }
   }
 
+  const rolls: AbilityRollLogEntry[] = [];
   if (effect.ladybugRoll) {
     let eggRoll = rollDie(state.config.rng);
     if (player.pendingRollIntercept) {
@@ -1351,6 +1387,11 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
     const foodRoll = rollDie(state.config.rng);
     const healthRoll = rollDie(state.config.rng);
     player = applyResourceDelta(player, { egg: eggRoll, food: foodRoll, health: -healthRoll });
+    const logRoll = (what: string, roll: number, effectText: string) =>
+      rolls.push({ type: 'abilityRoll', playerId, name: `Ladybug: ${what}`, roll, triggered: true, effectText });
+    logRoll('eggs', eggRoll, `+${eggRoll} ${eggRoll === 1 ? 'egg' : 'eggs'}`);
+    logRoll('food', foodRoll, `+${foodRoll} food`);
+    logRoll('health', healthRoll, `-${healthRoll} health`);
   }
 
   if (effect.extraActions) actionsDelta += effect.extraActions;
@@ -1384,7 +1425,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
   }
 
   players = replacePlayer(players, player);
-  return {
+  const resolved: GameState = {
     ...state,
     players,
     predators,
@@ -1393,6 +1434,7 @@ function resolveCardEffect(state: GameState, playerId: string, effect: CardEffec
     weather,
     actionsRemainingThisTurn: state.actionsRemainingThisTurn + actionsDelta,
   };
+  return logRolls(resolved, rolls);
 }
 
 // core_rules.md just says "hand limit 2" — no discard rule is spelled

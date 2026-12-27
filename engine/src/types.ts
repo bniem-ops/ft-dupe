@@ -328,7 +328,7 @@ export interface GameState {
   // (never dispatched, so reducer.ts's switch never needs a case for them) —
   // every stage 2/3 player's production roll, visible in the UI's toast/log
   // for trust, whether or not it paused for a reveal decision.
-  actionLog: (LoggedAction | ProductionRollLogEntry | CombatRollLogEntry | CombatOutcomeLogEntry | WeatherRollLogEntry)[];
+  actionLog: (LoggedAction | ProductionRollLogEntry | CombatRollLogEntry | CombatOutcomeLogEntry | WeatherRollLogEntry | AbilityRollLogEntry)[];
   // Phase 11j: board-placed eggs anyone at that location can collect
   // (Bacaw!, Dedication) — a shared resource on the map, not a per-player one.
   boardEggs: Partial<Record<Location, number>>;
@@ -519,7 +519,8 @@ export interface ProductionRollLogEntry {
 // then turned into a CombatRollLogEntry by combat.ts's resolveCombat,
 // which fills in playerId/targetType/targetName once per attack.
 export interface CombatRollLogItem {
-  kind: 'predatorEffect' | 'grubDefend' | 'fogDodge' | 'evasion' | 'revive';
+  // returnReduction is Roly Poly's permanent upgrade; damageHeal is Berserker.
+  kind: 'predatorEffect' | 'grubDefend' | 'fogDodge' | 'evasion' | 'revive' | 'returnReduction' | 'damageHeal';
   roll: number;
   // Whether this roll actually produced a game effect (matched a roll-
   // table bracket, or a bespoke custom effect returned anything beyond
@@ -529,6 +530,10 @@ export interface CombatRollLogItem {
   // The rules text being rolled against (a Predator's stage effect, or a
   // Grub's defend effect) — null for fogDodge, which has no per-target text.
   effectText: string | null;
+  // The numbers that do something, e.g. "1-2". Left out when effectText
+  // already lists them, and on entries logged before this existed.
+  triggersOn?: string;
+  healed?: number; // damageHeal only: health actually regained
 }
 
 // Same convention as ProductionRollLogEntry — appended directly to
@@ -583,6 +588,22 @@ export interface WeatherRollLogEntry {
   roll: number;
   triggered: boolean;
   effectText: string; // what the card does when triggered (e.g. "-1 action")
+  triggersOn?: string; // e.g. "1-2"; entries logged before this existed don't have it
+}
+
+// A roll made by an ability or a played card outside of combat: The Forager,
+// Well-Laid Plans, Wherever any Weather, and each of Ladybug's three dice.
+// Same convention as the entries above — appended by actions.ts, just ahead
+// of the action that made the roll.
+export interface AbilityRollLogEntry {
+  type: 'abilityRoll';
+  playerId: string;
+  name: string; // the ability or card, as shown to players
+  roll: number;
+  threshold?: number; // left out when every number counts (Ladybug)
+  bonus?: number; // added to the die before comparing; left out when none
+  triggered: boolean;
+  effectText: string; // what it gives when triggered (e.g. "2 food")
 }
 
 export function rollDie(rng: RNG): number {

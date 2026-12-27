@@ -149,6 +149,12 @@ function formatLogEntry(action, playerNames) {
           ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> — ${action.targetName} ${action.effectText}!`
           : html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s revive roll — it stays down.`;
       }
+      if (action.kind === 'returnReduction') {
+        return html`${name(action.playerId)} rolled a <b>${action.roll}</b> for Roly Poly — ${action.triggered ? action.effectText : 'no effect'}.`;
+      }
+      if (action.kind === 'damageHeal') {
+        return html`${name(action.playerId)} rolled a <b>${action.roll}</b> for Berserker — ${action.triggered ? `healed ${action.healed}` : 'no effect'}.`;
+      }
       const kindLabel = action.kind === 'grubDefend' ? "defend roll" : "effect roll";
       return action.triggered
         ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s ${kindLabel}${action.effectText ? html` — ${cleanEffectText(action.effectText)}` : ''}`
@@ -160,6 +166,11 @@ function formatLogEntry(action, playerNames) {
       return action.triggered
         ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> in the ${action.cardName} — ${action.effectText}.`
         : html`${name(action.playerId)} rolled a <b>${action.roll}</b> in the ${action.cardName} — no effect.`;
+    case 'abilityRoll': {
+      const bonusNote = action.bonus ? ` with +${action.bonus}` : '';
+      const needed = action.threshold ? ` (needed ${action.threshold}+)` : '';
+      return html`${name(action.playerId)} rolled a <b>${action.roll}</b>${bonusNote} for ${action.name}${needed} — ${action.triggered ? action.effectText : 'no effect'}.`;
+    }
     // Superseded by the productionRoll entry the same dispatch also
     // appends (actions.ts's resolveProductionReveal) — the raw action
     // object has no roll value to show, so it'd just be a duplicate,
@@ -332,6 +343,7 @@ function App() {
   // with the last one, so they play for everyone at the table, not just
   // whoever acted.
   const [sceneQueue, setSceneQueue] = useState([]);
+  const startedSceneRef = useRef(null); // key of the scene now playing
   // What has already played. An action whose save timed out is taken back,
   // but may have landed after all and come back with the next update.
   const playedRef = useRef(new Set());
@@ -350,6 +362,10 @@ function App() {
     if (before === null) return;
     const allNew = before.actionLog === gameState.actionLog ? [] : newLogEntries(before.actionLog, gameState.actionLog);
     const { attacks } = splitCombat(allNew);
+    // Scenes and dice play in the order they're queued. Dice go first, so
+    // that a roll is seen before what it set off (new weather, a last heart
+    // lost), except after an attack, which is how that turn ended.
+    if (attacks.length === 0) queueMoves(before);
     if (pace !== 'off') {
       const fights = attacks.map((a) => ({ ...a, kind: 'combat', id: `combat|${turnId(gameState)}|${attackId(gameState.actionLog, a.outcome)}` }));
       const moments = findMoments(before, gameState);
@@ -363,6 +379,9 @@ function App() {
         queueScenes([...fights, ...moments]);
       }
     }
+    if (attacks.length > 0) queueMoves(before);
+  }, [gameState]);
+  function queueMoves(before) {
     const step = readStep(before, gameState, playedRef.current);
     if (step?.reset) {
       setMoveBatches([]);
@@ -370,9 +389,12 @@ function App() {
     } else if (step) {
       const moves = findSmallMoves(before, gameState, step, { showCombatRolls: pace === 'off' });
       pendingGains(moves).forEach((gain) => hold(...gain));
-      if (moves.length > 0) setMoveBatches((queue) => [...queue, { key: ++animationKeyRef.current, moves }]);
+      if (moves.length > 0) {
+        const key = ++animationKeyRef.current;
+        setMoveBatches((queue) => [...queue, { key, moves }]);
+      }
     }
-  }, [gameState]);
+  }
   useEffect(() => {
     if (gameState && pace !== 'off') upcomingArt(gameState).forEach(preload);
   }, [gameState]);
@@ -938,7 +960,17 @@ function App() {
   }
 
   // Whatever is playing right now, on top of everything else.
-  const nextScene = sceneQueue[0];
+  // A scene waits for dice queued before it, unless it has already begun or
+  // the dice are themselves waiting for a panel to close.
+  const dayEndShowing = dayEndPending && !gameState.gameOver;
+  const queuedScene = sceneQueue[0];
+  const diceFirst =
+    !showFlockIntro &&
+    !dayEndShowing &&
+    (!queuedScene || startedSceneRef.current !== queuedScene.key) &&
+    moveBatches.some((b) => (!queuedScene || b.key < queuedScene.key) && b.moves.some((m) => m.kind === 'die'));
+  const nextScene = diceFirst ? undefined : queuedScene;
+  if (nextScene && !showFlockIntro) startedSceneRef.current = nextScene.key;
   const scene = () => {
     if (!nextScene || showFlockIntro) return null;
     const onDone = () => setSceneQueue((queue) => queue.filter((s) => s !== nextScene));
@@ -960,7 +992,7 @@ function App() {
 
   // The blow that ends the game gets to finish playing first. The result
   // waits behind the ending scene, which fades out onto it.
-  if (screen === 'gameOver' && (!nextScene || nextScene.kind === 'ending')) {
+  if (screen === 'gameOver' && !diceFirst && (!nextScene || nextScene.kind === 'ending')) {
     const won = gameState.won;
     const endedBy = gameState.endedEarlyBy;
     const predatorsDefeated = gameState.predators.filter((p) => p.defeated).length;
@@ -1153,8 +1185,9 @@ function App() {
       ${scene()}
       <${TableMoves}
         batches=${moveBatches}
-        waiting=${!!nextScene || showFlockIntro || dayEndPending}
+        waiting=${!!nextScene || showFlockIntro || dayEndShowing}
         state=${gameState}
+        playerNames=${playerNames}
         myPlayerId=${myPlayer.id}
         onDone=${(batch) => setMoveBatches((queue) => queue.filter((b) => b !== batch))}
       />
@@ -1175,7 +1208,7 @@ function App() {
       />`}
       ${pendingPick?.type === 'drawTwoKeepOne' &&
       html`<${ForesightPicker} state=${gameState} dispatch=${dispatch} pendingPick=${pendingPick} setPendingPick=${setPendingPick} myPlayerId=${myPlayerId} />`}
-      ${dayEndPending &&
+      ${dayEndShowing &&
       html`<${phone ? MobileDayEnd : TurnControls}
         state=${gameState}
         onSubmitDayEnd=${handleDayEndSubmit}

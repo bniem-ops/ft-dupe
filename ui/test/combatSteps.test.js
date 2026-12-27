@@ -67,3 +67,16 @@ test('a Fog miss is one beat: no separate dodge afterwards', () => {
   assert.deepEqual(kinds(steps), ['intro', 'roll', 'roll', 'strike']);
   assert.match(steps[3].text, /fog/);
 });
+
+test('Berserker is rolled after the damage lands, and heals only then', () => {
+  const o = outcome({ damageTaken: 2, attackerHealthAfter: 3 }); // 4, down to 2, back up to 3
+  const steps = buildCombatSteps({ outcome: o, rolls: [roll('damageHeal', { triggered: true, healed: 1 })] }, nameOf);
+  assert.deepEqual(kinds(steps), ['intro', 'strike', 'counter', 'roll']);
+  assert.deepEqual(steps.slice(2).map((s) => s.after.attackerHealth), [2, 3]);
+});
+
+test('a roll says what it is for before the die lands', () => {
+  const steps = buildCombatSteps({ outcome: outcome(), rolls: [roll('fogDodge', { triggersOn: '1-2' })] }, nameOf);
+  assert.equal(steps[1].title, 'Fog');
+  assert.equal(steps[1].waiting, '1–2: the attack misses');
+});

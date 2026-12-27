@@ -174,11 +174,20 @@
   height: 1px;
 }
 
-/* --- The everyday die --- */
-.table-die {
+/* --- The everyday dice --- */
+.table-dice {
   position: absolute;
   top: 78px;
   transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 22px;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 16px));
+}
+
+.table-die {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -197,7 +206,14 @@
   border: 1px solid rgba(240, 227, 196, 0.35);
   font: 600 13px var(--font-ui);
   color: #f0e3c4;
+  text-align: center;
   white-space: nowrap;
+}
+
+.table-die-label small {
+  display: block;
+  font-weight: 500;
+  opacity: 0.8;
 }
 
 .table-die-label b {
@@ -252,8 +268,13 @@
 }
 
 @media (max-width: 900px) {
-  .table-die {
+  .table-dice {
     top: 64px;
+    gap: 10px;
+  }
+  .table-die-label {
+    border-radius: 14px;
+    font-size: 12px;
   }
   .table-die .cs-die {
     transform-origin: 50% 0;

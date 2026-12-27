@@ -43,7 +43,7 @@ export const WEATHER_EFFECTS: Record<string, WeatherEffect> = {
       const rollIntercepted = !!ctx.state.players.find((p) => p.id === ctx.playerId)?.pendingRollIntercept;
       const roll = peekRollIntercept(ctx.state, ctx.playerId, rollDie(rng), rng);
       const triggered = roll <= 2;
-      return { ...(triggered ? { healthLoss: 1 } : {}), rollIntercepted, roll, triggered };
+      return { ...(triggered ? { healthLoss: 1 } : {}), rollIntercepted, roll, triggered, triggersOn: '1-2' };
     },
   },
   'Flash Flood': {
@@ -54,7 +54,7 @@ export const WEATHER_EFFECTS: Record<string, WeatherEffect> = {
       const rollIntercepted = !!ctx.state.players.find((p) => p.id === ctx.playerId)?.pendingRollIntercept;
       const roll = peekRollIntercept(ctx.state, ctx.playerId, rollDie(rng), rng);
       const triggered = roll <= 2;
-      return { ...(triggered ? { actionsDelta: -1 } : {}), rollIntercepted, roll, triggered };
+      return { ...(triggered ? { actionsDelta: -1 } : {}), rollIntercepted, roll, triggered, triggersOn: '1-2' };
     },
   },
   'Pouring Rain': {
@@ -91,7 +91,7 @@ export const WEATHER_EFFECTS: Record<string, WeatherEffect> = {
       if (attacker?.lootDrops.some((name) => PREDATOR_LOOT[name]?.neverMissesAttacks)) return {};
       const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
       const triggered = roll <= 2;
-      return { ...(triggered ? { dodged: true, predatorDodges: true } : {}), rollLog: [{ kind: 'fogDodge', roll, triggered, effectText: null }] };
+      return { ...(triggered ? { dodged: true, predatorDodges: true } : {}), rollLog: [{ kind: 'fogDodge', roll, triggered, effectText: null, triggersOn: '1-2' }] };
     },
   },
   'Dust Storm': {
