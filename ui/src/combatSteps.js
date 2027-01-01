@@ -10,6 +10,7 @@ const TIMING = {
   intro: 750,
   tumble: 850,
   rollHold: 1000,
+  noteHold: 1000, // longer, when there's more than the number to read
   blow: 1000,
   impactAt: 330,
   finale: 1500,
@@ -39,6 +40,35 @@ export function splitCombat(entries) {
 
 export function cleanEffectText(text) {
   return (text ?? '').trim().replace(/^["“]+|["”]+$/g, '').trim();
+}
+
+const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
+
+// The part of a Predator's card that one roll sets off: "4-6: You may not
+// Heal..." for a 5. Empty when the card says nothing about that number.
+export function effectFor(effectText, roll) {
+  const clauses = (effectText ?? '').replace(/["“”]/g, ' ').matchAll(/\b(\d)(?:[-–](\d))?:\s*([^]*?)(?=\b\d(?:[-–]\d)?:|$)/g);
+  for (const [, from, to, text] of clauses) {
+    if (roll >= Number(from) && roll <= Number(to ?? from)) return text.replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
+// "3 − 1 = 2", to go under a die that something changed.
+export function dieSum(die) {
+  if (die.changes.length === 0) return '';
+  return `${die.rolled} ${die.changes.map((c) => signed(c.amount).replace(/^./, '$& ')).join(' ')} = ${die.roll}`;
+}
+
+// What changed a roll, and which of Fox's Staff's two dice counted.
+export function rollNote(roll) {
+  const dice = roll.dice ?? [];
+  const parts = [];
+  const labels = [...new Set(dice.flatMap((d) => d.changes.map((c) => `${c.label} ${signed(c.amount)}`)))];
+  if (labels.length > 0) parts.push(`${labels.join(', ')}.`);
+  if (dice.some((d) => d.changes.reduce((sum, c) => sum + c.amount, d.rolled) < 1)) parts.push('A die can’t go below 1.');
+  if (dice.length === 2 && roll.kept != null) parts.push(`Fox’s Staff: ${dice[0].roll === dice[1].roll ? `both count as ${roll.roll}` : `kept the ${roll.roll}, not the ${dice[1 - roll.kept].roll}`}.`);
+  return parts.join(' ');
 }
 
 // What a combat roll is for, in the few words that fit before the die lands.
@@ -77,7 +107,7 @@ function rollCaption(roll, name) {
     case 'damageHeal':
       return { title: 'Berserker', text: roll.triggered ? `${name} shrugs some of it off!` : 'No healing this time.' };
     default:
-      return { title: `${roll.targetName}’s effect`, text: roll.triggered ? effect || 'It triggers!' : 'No effect.' };
+      return { title: `${roll.targetName}’s effect`, text: roll.triggered ? effectFor(roll.effectText, roll.roll) || effect || 'It triggers!' : 'No effect.' };
   }
 }
 
@@ -97,17 +127,21 @@ export function buildCombatSteps({ outcome: o, rolls }, nameOf) {
 
   function addRoll(roll, next) {
     const caption = rollCaption(roll, name);
+    const note = rollNote(roll);
     add({
       kind: 'roll',
-      roll: roll.roll,
+      dice: roll.dice ?? [{ rolled: roll.roll, changes: [], roll: roll.roll }],
+      kept: roll.kept ?? 0,
       triggered: roll.triggered,
-      duration: TIMING.tumble + TIMING.rollHold,
-      impactAt: TIMING.tumble,
+      // Dice the player has just picked from have already been seen to land.
+      duration: (roll.picked ? 0 : TIMING.tumble) + TIMING.rollHold + (note ? TIMING.noteHold : 0),
+      impactAt: roll.picked ? 0 : TIMING.tumble,
+      note,
       title: caption.title,
       waiting: rollStakes(roll),
       text: caption.text,
       pops: roll.healed > 0 ? [{ side: 'attacker', text: `+${roll.healed}`, tone: 'heal' }] : [],
-      sounds: [{ name: 'rattle', at: 0 }, { name: 'land', at: TIMING.tumble }],
+      sounds: roll.picked ? [] : [{ name: 'rattle', at: 0 }, { name: 'land', at: TIMING.tumble }],
     }, next);
   }
 

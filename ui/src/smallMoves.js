@@ -8,7 +8,7 @@
 // moments.js), so whatever those already show is left out here.
 import { turnId, wasAway } from './moments.js';
 import { canonical, newLogEntries } from './saveQueue.js';
-import { rollStakes, splitCombat } from './combatSteps.js';
+import { rollNote, rollStakes, splitCombat } from './combatSteps.js';
 import { loadBonusCards, loadGrubCards } from './engine.js';
 
 const MOST_DICE = 6; // more than this means catching up; the latest will do
@@ -222,5 +222,6 @@ export function dieCaption(entry) {
     damageHeal: `Healed ${entry.healed}`,
   }[entry.kind] ?? 'It triggers!';
   const waiting = ownEffect ? '…' : rollStakes(entry);
-  return { title, waiting, result: entry.triggered ? result : 'No effect', good: entry.triggered };
+  const note = rollNote(entry);
+  return { title, waiting, result: `${entry.triggered ? result : 'No effect'}${note ? `. ${note}` : ''}`, good: entry.triggered };
 }

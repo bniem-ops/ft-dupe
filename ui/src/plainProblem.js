@@ -47,6 +47,8 @@ const RULES = [
   rule('requires a teammate', () => 'Pick a teammate for this card first.'),
   rule('requires an enemy target', () => 'Pick a Predator or Grub for this card first.'),
   rule('requires a target for the die roll', () => 'Pick whose roll this is for first.'),
+  rule('^WHO is picking a roll', (m, who) => `${who(m[1]) ? `${who(m[1])} is` : 'You’re'} still picking a roll for Fox’s Staff.`),
+  rule('^(There is no roll to pick|Only WHO can pick)', () => 'That roll has already been settled.'),
   rule('^The game has already ended', () => 'This game is already over.'),
 ];
 

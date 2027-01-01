@@ -121,6 +121,9 @@ export interface GameConfig {
   // the allowed pool via `rng`.
   predators?: { regular: [string, string, string]; boss: string };
   hooks?: CombatHooks;
+  // Which of Fox's Staff's two dice to keep, while rollPick.ts works an
+  // attack through. Never stored: without it, the lower die is kept.
+  staffPick?: { index: 0 | 1; chosen: boolean };
 }
 
 // Reference into data/bonusCards.json / data/grubCards.json by array index
@@ -332,6 +335,8 @@ export interface GameState {
   // Phase 11j: board-placed eggs anyone at that location can collect
   // (Bacaw!, Dedication) — a shared resource on the map, not a per-player one.
   boardEggs: Partial<Record<Location, number>>;
+  // Missing on games saved before this existed.
+  pendingRollPick?: PendingRollPick | null;
 }
 
 // The 8 base actions from core_rules.md. Attack's actual damage
@@ -460,7 +465,9 @@ export type Action =
   // comment) — 'keep' commits the already-computed roll as-is; 'reroll'
   // (Deus Eggs Machina, 1 egg) rolls fresh; 'adjust' (Strategem, N eggs)
   // shifts the stored roll by direction*eggsToSpend.
-  | { type: 'resolveProductionReveal'; playerId: string; choice: 'keep' | 'reroll' | 'adjust'; eggsToSpend?: number; direction?: 1 | -1 };
+  | { type: 'resolveProductionReveal'; playerId: string; choice: 'keep' | 'reroll' | 'adjust'; eggsToSpend?: number; direction?: 1 | -1 }
+  // Fox's Staff: keeps one die of the pendingRollPick and finishes the attack.
+  | { type: 'pickPredatorRoll'; playerId: string; index: 0 | 1 };
 
 // What a card-like action did, recorded beside it in GameState.actionLog by
 // reducer.ts (see actionEffects.ts). Purely a record for the UI's log:
@@ -518,6 +525,26 @@ export interface ProductionRollLogEntry {
 // the log is complete either way — see combat.ts's defaultTargetEffect),
 // then turned into a CombatRollLogEntry by combat.ts's resolveCombat,
 // which fills in playerId/targetType/targetName once per attack.
+export interface RolledDie {
+  rolled: number; // the face that came up
+  changes: { label: string; amount: number }[]; // e.g. Battle Cry, -1
+  roll: number; // what it counts as, never below 1
+}
+
+// Fox's Staff: an attack waiting for its player to choose between two dice
+// that lead to different results. Nothing has been paid or applied yet. The
+// attack is worked through again from `draws` once they choose, so
+// everything else it rolled stays the same.
+export interface PendingRollPick {
+  playerId: string; // who chooses: the Staff's holder
+  action: Exclude<Action, { type: 'pickPredatorRoll' }>;
+  draws: number[];
+  predatorName: string;
+  effectText: string | null;
+  // What the player would see happen with each die.
+  options: { die: RolledDie; damageDealt: number; damageTaken: number; defeated: boolean }[];
+}
+
 export interface CombatRollLogItem {
   // returnReduction is Roly Poly's permanent upgrade; damageHeal is Berserker.
   kind: 'predatorEffect' | 'grubDefend' | 'fogDodge' | 'evasion' | 'revive' | 'returnReduction' | 'damageHeal';
@@ -534,6 +561,12 @@ export interface CombatRollLogItem {
   // already lists them, and on entries logged before this existed.
   triggersOn?: string;
   healed?: number; // damageHeal only: health actually regained
+  // How a Predator or Grub die got to `roll`. Left out for one plain die
+  // that nothing changed. Two dice means Fox's Staff, and `kept` is the one
+  // that counted; `picked` if the player was asked which.
+  dice?: RolledDie[];
+  kept?: 0 | 1;
+  picked?: boolean;
 }
 
 // Same convention as ProductionRollLogEntry — appended directly to

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCombat, buildCombatSteps, outcomeSentence } from '../src/combatSteps.js';
+import { splitCombat, buildCombatSteps, dieSum, effectFor, outcomeSentence, rollNote } from '../src/combatSteps.js';
 
 const nameOf = (id) => ({ p1: 'Ann', p2: 'Bo' })[id] ?? id;
 const outcome = (patch = {}) => ({
@@ -79,4 +79,33 @@ test('a roll says what it is for before the die lands', () => {
   const steps = buildCombatSteps({ outcome: outcome(), rolls: [roll('fogDodge', { triggersOn: '1-2' })] }, nameOf);
   assert.equal(steps[1].title, 'Fog');
   assert.equal(steps[1].waiting, '1–2: the attack misses');
+});
+
+const sal = '1-3: You may not Eat until the next Egg Exchange. 4-6: You may not Heal until the next Egg Exchange';
+const cried = (rolled) => ({ rolled, changes: [{ label: 'Battle Cry', amount: -1 }], roll: Math.max(1, rolled - 1) });
+
+test('a roll names only the part of the card it set off', () => {
+  assert.equal(effectFor(sal, 2), 'You may not Eat until the next Egg Exchange.');
+  assert.equal(effectFor(sal, 5), 'You may not Heal until the next Egg Exchange');
+  assert.equal(effectFor('"5-6: Predator dodges attack. Only suffer -1 return attack"', 4), '');
+  assert.equal(effectFor('Roll for predator heal. 5: heal 1 health. 6: heal 2 health. Cannot heal after defeat', 5), 'heal 1 health.');
+  assert.equal(effectFor('"Roll before attack. 4-6: Move out of this location" (Deal and take no DMG)', 4), 'Move out of this location (Deal and take no DMG)');
+});
+
+test('both Fox’s Staff dice and the Battle Cry change are shown', () => {
+  assert.equal(dieSum(cried(3)), '3 − 1 = 2');
+  const r = roll('predatorEffect', { roll: 2, kept: 1, triggered: true, effectText: sal, dice: [cried(6), cried(3)] });
+  const step = buildCombatSteps({ outcome: outcome(), rolls: [r] }, nameOf)[1];
+  assert.deepEqual([step.dice.length, step.kept], [2, 1]);
+  assert.equal(step.note, 'Battle Cry −1. Fox’s Staff: kept the 2, not the 5.');
+  assert.equal(step.text, 'You may not Eat until the next Egg Exchange.');
+  assert.equal(rollNote({ roll: 1, dice: [cried(1)] }), 'Battle Cry −1. A die can’t go below 1.');
+  assert.equal(rollNote({ roll: 4 }), '');
+});
+
+test('dice the player just picked from don’t tumble again', () => {
+  const r = roll('predatorEffect', { roll: 2, kept: 1, picked: true, dice: [cried(6), cried(3)] });
+  const step = buildCombatSteps({ outcome: outcome(), rolls: [r] }, nameOf)[1];
+  assert.equal(step.impactAt, 0);
+  assert.deepEqual(step.sounds, []);
 });

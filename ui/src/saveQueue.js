@@ -142,6 +142,7 @@ function chosenThings(state, action) {
   if (action.type === 'drawTwoKeepOne') things.push(state.bonusDeck.drawPile.slice(0, 2));
   if (action.type === 'attackDiscardedGrub') things.push(state.grubDecks[action.side].discard[action.discardIndex]);
   if (action.type === 'resolveProductionReveal') things.push(player.pendingProductionReveal);
+  if (action.type === 'pickPredatorRoll') things.push(state.pendingRollPick);
   return canonical(things);
 }
 

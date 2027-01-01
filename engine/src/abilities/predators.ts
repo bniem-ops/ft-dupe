@@ -3,10 +3,10 @@
 // is the one single-use, player-activated Loot Drop among these — its
 // grant already works (phase 4's lootDrops tracking); activating it is
 // deferred to phase 7's held-effect-playing mechanism.
-import { PlayerState, Stage, rollDie, CombatContext, RNG, CombatStageResult } from '../types.js';
+import { PlayerState, Stage, rollDie, CombatContext, CombatRollLogItem, RNG, RolledDie, CombatStageResult } from '../types.js';
 import { loadGrubCards, parseIntField } from '../data.js';
 import { activeWeatherName } from './weather.js';
-import { peekRollIntercept } from './chickens.js';
+import { applyRollIntercept, nearbyAuraPredatorRollPenalty } from './chickens.js';
 import { PredatorEffect, PredatorLoot } from './types.js';
 
 // Sheriff of Rottingham's 3 stage effects all key off a face-up Grub's
@@ -17,9 +17,47 @@ function grubMaxHealth(faceUp: { cardId: number } | null): number {
   return parseIntField(loadGrubCards()[faceUp.cardId]?.health ?? null, 0);
 }
 
+// A die the other side rolls, with everything that lowers it taken off.
+// Reroll, adjust and set-the-roll cards (pendingRollIntercept) act on it too,
+// unless `intercepts` is off.
+export function rollAgainstPlayer(ctx: CombatContext, rng: RNG, reductions: { label: string; amount: number }[], intercepts = true): RolledDie {
+  const attacker = ctx.state.players.find((p) => p.id === ctx.attackerId)!;
+  const intercept = intercepts ? attacker.pendingRollIntercept : null;
+  let rolled = rollDie(rng);
+  if (intercept?.mode === 'reroll') rolled = rollDie(rng);
+  if (intercept?.mode === 'forceValue' && intercept.value != null) return { rolled: intercept.value, changes: [], roll: intercept.value };
+  const changes = reductions.filter((r) => r.amount > 0).map((r) => ({ label: r.label, amount: -r.amount }));
+  let roll = Math.max(1, changes.reduce((sum, c) => sum + c.amount, rolled));
+  if (intercept?.mode === 'adjustBy') {
+    roll = applyRollIntercept(attacker, roll, rng).roll;
+    changes.push({ label: 'Strategem', amount: intercept.value ?? 0 });
+  }
+  return { rolled, changes, roll };
+}
+
+// Every Predator effect roll goes through here, so that Battle Cry, "-2 to a
+// Predator's roll" and Fox's Staff work on all of them alike. Cards that act
+// on a single die act on the first of the Staff's two.
+export function rollPredatorDie(ctx: CombatContext, rng: RNG): Pick<CombatRollLogItem, 'roll' | 'dice' | 'kept' | 'picked'> {
+  const attacker = ctx.state.players.find((p) => p.id === ctx.attackerId)!;
+  const predator = ctx.state.predators.find((p) => p.name === ctx.targetId)!;
+  const reductions = [
+    { label: 'Battle Cry', amount: nearbyAuraPredatorRollPenalty(ctx.state, predator.location) },
+    { label: 'Bonus Card', amount: attacker.pendingPredatorRollReduction },
+  ];
+  const first = rollAgainstPlayer(ctx, rng, reductions);
+  if (!attacker.lootDrops.some((name) => PREDATOR_LOOT[name]?.rerollPredatorEffectKeepBest)) {
+    return first.changes.length > 0 ? { roll: first.roll, dice: [first] } : { roll: first.roll };
+  }
+  const dice = [first, rollAgainstPlayer(ctx, rng, reductions, false)];
+  const pick = ctx.state.config.staffPick;
+  const kept = pick?.index ?? (dice[1].roll < dice[0].roll ? 1 : 0);
+  return { roll: dice[kept].roll, dice, kept, ...(pick?.chosen && { picked: true }) };
+}
+
 function coopellaRoll(ctx: CombatContext, rng: RNG): CombatStageResult {
-  const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
-  const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, triggered: roll >= 4, effectText: null }];
+  const { roll, ...how } = rollPredatorDie(ctx, rng);
+  const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, ...how, triggered: roll >= 4, effectText: null }];
   if (roll === 4) return { forcesExtraActionTokenUnavailable: true, rollLog };
   if (roll >= 5) return { forcesWeatherRedraw: true, rollLog };
   return { rollLog };
@@ -33,8 +71,8 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
     // rollOutcomes shape (same reasoning as Shere Corn's splash damage).
     2: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
-        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, triggered: roll > 2, effectText: null }];
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
+        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, ...how, triggered: roll > 2, effectText: null }];
         if (roll <= 2) return { rollLog };
         if (roll <= 4) return { attackerEggDelta: -1, rollLog };
         return { takesEggsFromEveryone: 1, rollLog };
@@ -42,8 +80,8 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
     },
     3: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
-        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, triggered: roll > 2, effectText: null }];
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
+        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, ...how, triggered: roll > 2, effectText: null }];
         if (roll <= 2) return { rollLog };
         if (roll <= 4) return { attackerEggDelta: -2, rollLog };
         return { takesEggsFromEveryone: 2, rollLog };
@@ -115,15 +153,15 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
     // single-target rollOutcomes shape.
     1: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
         const triggered = roll >= 4;
-        return { ...(triggered ? { splashDamage: 1 } : {}), rollLog: [{ kind: 'predatorEffect', roll, triggered, effectText: null }] };
+        return { ...(triggered ? { splashDamage: 1 } : {}), rollLog: [{ kind: 'predatorEffect', roll, ...how, triggered, effectText: null }] };
       },
     },
     2: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
-        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, triggered: true, effectText: null }];
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
+        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, ...how, triggered: true, effectText: null }];
         if (roll <= 2) return { splashDamage: 1, rollLog };
         if (roll <= 5) return { splashDamage: 2, rollLog };
         return { splashDamage: 3, rollLog };
@@ -131,8 +169,8 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
     },
     3: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
-        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, triggered: true, effectText: null }];
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
+        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, ...how, triggered: true, effectText: null }];
         if (roll === 1) return { splashDamage: 1, rollLog };
         if (roll <= 4) return { splashDamage: 2, rollLog };
         return { splashDamage: 3, rollLog };
@@ -149,30 +187,30 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
     // afterward via actions.ts's completeForcedRelocation.
     1: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
         const triggered = roll >= 4;
         return {
           ...(triggered ? { dodged: true, predatorDodges: true, forcedRelocation: { playerId: ctx.attackerId } } : {}),
-          rollLog: [{ kind: 'predatorEffect', roll, triggered, effectText: null }],
+          rollLog: [{ kind: 'predatorEffect', roll, ...how, triggered, effectText: null }],
         };
       },
     },
     2: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
         const triggered = roll >= 3;
         return {
           ...(triggered ? { dodged: true, predatorDodges: true, forcedRelocation: { playerId: ctx.attackerId } } : {}),
-          rollLog: [{ kind: 'predatorEffect', roll, triggered, effectText: null }],
+          rollLog: [{ kind: 'predatorEffect', roll, ...how, triggered, effectText: null }],
         };
       },
     },
     3: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
         // Someone always moves (either the attacker or a random teammate)
         // — this roll only decides who, so it always counts as triggered.
-        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, triggered: true, effectText: null }];
+        const rollLog: CombatStageResult['rollLog'] = [{ kind: 'predatorEffect', roll, ...how, triggered: true, effectText: null }];
         if (roll > 3) return { dodged: true, predatorDodges: true, forcedRelocation: { playerId: ctx.attackerId }, rollLog };
         // "A teammate moves out" — a random other alive player at this
         // location, if any; falls back to the attacker if they're alone.
@@ -263,19 +301,19 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
   'Sheriff of Rottingham': {
     1: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
         return {
           returnAttackOverride: grubMaxHealth(ctx.state.grubDecks[roll <= 3 ? 'inside' : 'outside'].faceUp),
-          rollLog: [{ kind: 'predatorEffect', roll, triggered: true, effectText: null }],
+          rollLog: [{ kind: 'predatorEffect', roll, ...how, triggered: true, effectText: null }],
         };
       },
     },
     2: {
       custom: (ctx, rng) => {
-        const roll = peekRollIntercept(ctx.state, ctx.attackerId, rollDie(rng), rng);
+        const { roll, ...how } = rollPredatorDie(ctx, rng);
         return {
           returnAttackDelta: grubMaxHealth(ctx.state.grubDecks[roll <= 3 ? 'inside' : 'outside'].faceUp),
-          rollLog: [{ kind: 'predatorEffect', roll, triggered: true, effectText: null }],
+          rollLog: [{ kind: 'predatorEffect', roll, ...how, triggered: true, effectText: null }],
         };
       },
     },

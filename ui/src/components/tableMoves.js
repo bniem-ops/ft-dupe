@@ -536,7 +536,7 @@ function play(batch, { layer, state, myPlayerId, factor, still, resting, setDice
 function TableDie({ entry, landed, factor, who }) {
   const { title, waiting, result, good } = dieCaption(entry);
   const isProduction = entry.type === 'productionRoll';
-  const faces = isProduction ? productionResult(entry).dice : [{ roll: entry.roll, hit: good }];
+  const faces = isProduction ? productionResult(entry).dice : (entry.dice ?? [{ rolled: entry.roll }]).map((d, i) => ({ roll: d.rolled, hit: good && i === (entry.kept ?? 0) }));
   return html`
     <div class=${`table-die ${landed ? 'has-landed' : ''}`}>
       <div class="table-die-dice" data-spot=${isProduction ? 'die' : null}>
