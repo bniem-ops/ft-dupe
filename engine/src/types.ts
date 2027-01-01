@@ -282,6 +282,9 @@ export interface PredatorState {
   // player moves into his area." Set by actions.ts's move(), reset daily
   // in turn.ts's advanceDay, same lifecycle as returnAttackReductionToday.
   cannotBeAttackedToday: boolean;
+  // How much of health/maxHealth is only there because of the weather (Owl
+  // Coopone) — see weatherHealth.ts. Missing in games saved before it existed.
+  weatherHealthBonus?: number;
 }
 
 export interface GrubDeckSide {

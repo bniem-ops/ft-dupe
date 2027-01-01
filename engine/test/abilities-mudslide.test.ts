@@ -74,31 +74,6 @@ test('Mudslide: replacing it clears every player\'s personal override', () => {
   assert.equal(next.players.find((p) => p.id === 'p2')!.personalWeatherOverride, null);
 });
 
-test("Mudslide: Owl Coopone's weather-conditional bonus resolves per-attacker, not table-wide", () => {
-  const config = baseConfig({
-    eggspansion: true,
-    predators: { regular: ['Sal Moe Nella', 'Professor Moltiarty', 'Owl Coopone'], boss: 'Ursula Bone' },
-  });
-  const state = createGame(config);
-  const owl = state.predators.find((p) => p.name === 'Owl Coopone')!;
-  const mudslide = summerIndex(state, 'Mudslide');
-  const sunny = summerIndex(state, 'Sunny');
-  const lightning = summerIndex(state, 'Lightning Storm');
-
-  let s: GameState = {
-    ...state,
-    predators: state.predators.map((p) => (p.name === 'Owl Coopone' ? { ...p, stage: 2, health: p.maxHealth - 3 } : p)),
-    weather: { ...state.weather, active: { season: 'Summer', cardIndex: mudslide } },
-  };
-  s = withPlayer(s, 'p1', { food: 5, location: owl.location, health: 20, maxHealth: 20, personalWeatherOverride: { season: 'Summer', cardIndex: sunny } });
-  s = withPlayer(s, 'p2', { food: 5, location: owl.location, health: 20, maxHealth: 20, personalWeatherOverride: { season: 'Summer', cardIndex: lightning } });
-
-  const healthAfterP1 = resolveCombat(s, 'p1', 'predator', 'Owl Coopone', 1).predators.find((p) => p.name === 'Owl Coopone')!.health;
-  const healthAfterP2 = resolveCombat(s, 'p2', 'predator', 'Owl Coopone', 1).predators.find((p) => p.name === 'Owl Coopone')!.health;
-
-  assert.equal(healthAfterP1, healthAfterP2 + 3); // p1's personal Sunny triggers the +3 self-heal; p2's Lightning Storm doesn't
-});
-
 test('Mudslide: a personal Flash Flood only discards that player\'s food at the phase boundary', () => {
   const config = baseConfig({ eggspansion: true });
   const state = createGame(config);

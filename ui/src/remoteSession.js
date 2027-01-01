@@ -17,6 +17,8 @@ import {
   initializeFirestore, doc, setDoc, updateDoc, getDoc, onSnapshot, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js';
 
+import { syncWeatherHealth } from './engine.js';
+
 const cfg = window.FLOCK_FIREBASE_CONFIG;
 const configured = !!(cfg && cfg.apiKey && cfg.apiKey !== 'YOUR_API_KEY');
 let db = null;
@@ -58,7 +60,9 @@ export function toSyncedState(state) {
 }
 
 export function fromSyncedDoc(syncedState) {
-  return { ...syncedState, config: { ...syncedState.config, rng: () => Math.random() } };
+  // The sync corrects games saved before weather health was part of a
+  // Predator's own health; for any other it changes nothing.
+  return syncWeatherHealth({ ...syncedState, config: { ...syncedState.config, rng: () => Math.random() } });
 }
 
 async function createSession(hostConfig) {

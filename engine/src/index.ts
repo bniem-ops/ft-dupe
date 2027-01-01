@@ -15,3 +15,4 @@ export * from './abilities/predators.js';
 export * from './abilities/chickens.js';
 export * from './abilities/weather.js';
 export * from './gameStatus.js';
+export * from './weatherHealth.js';

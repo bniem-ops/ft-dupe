@@ -28,6 +28,7 @@ import {
 } from './data.js';
 import { pick, shuffle } from './random.js';
 import { dealFaceUp } from './grubs.js';
+import { syncWeatherHealth } from './weatherHealth.js';
 
 // Species -> predator name mapping used by the difficulty table's
 // randomization pools (core_rules.md's Difficulty Modifiers section).
@@ -396,7 +397,7 @@ export function createGame(config: GameConfig): GameState {
   let bonusDeck: BonusDeckState = { drawPile: shuffle([...Array(66).keys()], config.rng), discard: [] };
   ({ players, bonusDeck } = grantStartingBonusCards(players, bonusDeck));
 
-  return {
+  return syncWeatherHealth({
     config,
     season: 'Spring',
     day: 1,
@@ -414,5 +415,5 @@ export function createGame(config: GameConfig): GameState {
     won: false,
     actionLog: [],
     boardEggs: {},
-  };
+  });
 }

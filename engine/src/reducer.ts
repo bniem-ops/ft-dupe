@@ -8,6 +8,7 @@ import { evaluateGameStatus } from './gameStatus.js';
 import { getActiveChickenAbilities } from './abilities/chickens.js';
 import { useWeatherActionAdjustment } from './turn.js';
 import { describeEffects } from './actionEffects.js';
+import { syncWeatherHealth } from './weatherHealth.js';
 
 export function applyAction(state: GameState, action: Action): GameState {
   if (state.gameOver) throw new Error('The game has already ended');
@@ -158,7 +159,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       throw new Error(`Unknown action type: ${JSON.stringify(exhaustive)}`);
     }
   }
-  next = applyDedication(next, action);
+  next = syncWeatherHealth(applyDedication(next, action));
   const effects = describeEffects(state, next, action);
   const logged = effects ? { ...action, effects } : action;
   return { ...next, ...evaluateGameStatus(next), actionLog: [...next.actionLog, logged] };

@@ -9,7 +9,7 @@
 import { turnId, wasAway } from './moments.js';
 import { canonical, newLogEntries } from './saveQueue.js';
 import { rollStakes, splitCombat } from './combatSteps.js';
-import { loadBonusCards, loadGrubCards } from './engine.js';
+import { loadBonusCards, loadGrubCards, predatorHealthLost } from './engine.js';
 
 const MOST_DICE = 6; // more than this means catching up; the latest will do
 const SEASONS = ['Spring', 'Summer', 'Fall'];
@@ -163,7 +163,8 @@ export function findSmallMoves(before, after, { entries, stale }, { showCombatRo
   if (!fought) {
     for (const was of before.predators) {
       const now = after.predators.find((p) => p.name === was.name);
-      if (now.stage === was.stage && !now.defeated && now.health < was.health) add('hurt', { spot: `foe:${was.name}`, amount: was.health - now.health });
+      const lost = predatorHealthLost(was, now);
+      if (now.stage === was.stage && !now.defeated && lost > 0) add('hurt', { spot: `foe:${was.name}`, amount: lost });
     }
   }
   return moves;

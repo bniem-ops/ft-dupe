@@ -10,6 +10,7 @@ import { getPlayer, replacePlayer } from './helpers.js';
 import { dealFaceUp, discardFaceUp, maybeReshuffleGrubDecks } from './grubs.js';
 import { levelUpPredators, applyDamageAndMaybeDeath } from './combat.js';
 import { activeWeatherEffect, activeWeatherName, drawNextWeatherCard } from './abilities/weather.js';
+import { syncWeatherHealth } from './weatherHealth.js';
 import {
   getActiveChickenAbilities,
   getOwnAndBorrowedAbilities,
@@ -429,7 +430,7 @@ export function endTurn(state: GameState, options?: EndTurnOptions): GameState {
   }
 
   const nextIndex = (next.currentPlayerIndex + 1) % next.turnOrder.length;
-  return { ...next, ...evaluateGameStatus(next), currentPlayerIndex: nextIndex };
+  return syncWeatherHealth({ ...next, ...evaluateGameStatus(next), currentPlayerIndex: nextIndex });
 }
 
 export function isLastPlayerOfDay(state: GameState): boolean {
@@ -611,5 +612,5 @@ export function advanceDay(state: GameState, options: AdvanceDayOptions): GameSt
     };
   }
 
-  return next;
+  return syncWeatherHealth(next);
 }

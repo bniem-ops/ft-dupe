@@ -214,21 +214,18 @@ export const PREDATOR_EFFECTS: Record<string, Partial<Record<Stage, PredatorEffe
       ],
     },
   },
-  // "+N health during [weather]" — modeled as a self-heal (up to
-  // maxHealth) applied every combat instance while that card is active,
-  // not a permanent maxHealth change, since the base model doesn't track
-  // a predator's maxHealth fluctuating with the weather elsewhere. "Can't
-  // use Bonus/Grub Cards to dodge" is enforced separately, at card-play
-  // time — see resolveCardEffect's dodgeNextAttack branch in actions.ts.
+  // "+N health during [weather]" is real health, added and taken away as the
+  // weather changes — see weatherHealth.ts. "Can't use Bonus/Grub Cards to
+  // dodge" is enforced separately, at card-play time — see
+  // resolveCardEffect's dodgeNextAttack branch in actions.ts.
   'Owl Coopone': {
-    // Resolved from the attacker's own weather (matters under Mudslide,
-    // where different players can be experiencing different personal
-    // cards at once — see abilities/weather.ts's activeWeatherName).
     1: {
-      custom: (ctx) => (activeWeatherName(ctx.state, ctx.attackerId) === 'Nighttime' ? { predatorHealthDelta: 2, returnAttackDelta: 1 } : {}),
+      weatherHealthBonus: { weather: 'Nighttime', amount: 2 },
+      // Resolved from the attacker's own weather (matters under Mudslide).
+      custom: (ctx) => (activeWeatherName(ctx.state, ctx.attackerId) === 'Nighttime' ? { returnAttackDelta: 1 } : {}),
     },
-    2: { custom: (ctx) => (activeWeatherName(ctx.state, ctx.attackerId) === 'Sunny' ? { predatorHealthDelta: 3 } : {}) },
-    3: { custom: (ctx) => (activeWeatherName(ctx.state, ctx.attackerId) === 'Snow' ? { predatorHealthDelta: 4 } : {}) },
+    2: { weatherHealthBonus: { weather: 'Sunny', amount: 3 } },
+    3: { weatherHealthBonus: { weather: 'Snow', amount: 4 } },
   },
   'Chew Bawka': {
     // Dynamic return-attack scaling — each stage counts a different live

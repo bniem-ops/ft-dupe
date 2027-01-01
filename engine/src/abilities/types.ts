@@ -31,6 +31,7 @@ export interface PredatorEffect {
   alwaysStatus?: StatusEffectType[]; // Moltiarty S1/S3 — unconditional, no roll
   returnAttackIfAttackerHasNoBonusCard?: number; // Hendel's Mother S1
   immuneToBonusCardEffects?: boolean; // Chicksune S1 — inert until phase 7 plays Bonus Cards
+  weatherHealthBonus?: { weather: string; amount: number }; // Owl Coopone — applied by weatherHealth.ts
   custom?: (ctx: CombatContext, rng: RNG) => CombatStageResult;
   // Phase 11h: structural death/revival exceptions.
   preventsAttackOnMoveIn?: boolean; // Gravekeeper Fowl S1/S2 — checked by actions.ts's move()/attack()
