@@ -5,6 +5,7 @@
 // combat.ts records those in more detail as CombatOutcomeLogEntry.
 import { Action, ActionEffects, ActionTargetEffect, GameState, PlayerChange } from './types.js';
 import { loadBonusCards, loadGrubCards } from './data.js';
+import { predatorHealthLost } from './weatherHealth.js';
 
 const RECORDED = new Set<Action['type']>(['playBonusCard', 'useGrubReward', 'useArrowPack', 'attackDiscardedGrub', 'discardBonusCard']);
 
@@ -42,7 +43,7 @@ function targetEffect(before: GameState, after: GameState, playerId: string, tar
     // Gravekeeper Fowl can be defeated and get straight back up.
     const revived = !now.defeated && after.actionLog.slice(before.actionLog.length).some((e) => e.type === 'combatRoll' && e.kind === 'revive' && e.triggered);
     if (revived) return { name: was.name, damage: was.health, defeated: true, revivedWithHealth: now.health };
-    return { name: was.name, damage: Math.max(0, was.health - now.health), defeated: now.defeated && !was.defeated };
+    return { name: was.name, damage: predatorHealthLost(was, now), defeated: now.defeated && !was.defeated };
   }
   const side = targetId === 'inside' ? 'inside' : 'outside';
   const was = before.grubDecks[side].faceUp;

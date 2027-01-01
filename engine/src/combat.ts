@@ -287,10 +287,8 @@ function resolvePredatorAttack(
   // top of (or in place of, if also dodged) the normal attack damage.
   const reflectedDamage = effects.reflectReturnAttackToPredator ? baseReturnAttack : 0;
   const damageToPredator = (effects.predatorDodges ? 0 : attackStrength) + reflectedDamage;
-  // Owl Coopone's weather-conditional bonus health and Eggsmeralda-style
-  // self-heals apply in the same tick as the incoming damage (a standing
-  // buff, not a reaction to surviving the hit) — so damage and heal are
-  // combined here. Chicksune's own "cannot heal after defeat" is instead
+  // Eggsmeralda-style self-heals apply in the same tick as the incoming
+  // damage — so damage and heal are combined here. Chicksune's own "cannot heal after defeat" is instead
   // enforced at its heal roll itself (defaultTargetEffect, gated on this
   // attack's own strength), not by changing this formula for everyone.
   const newHealth = Math.max(0, predator.health - damageToPredator + (effects.predatorHealthDelta ?? 0));
@@ -787,12 +785,15 @@ export function levelUpPredators(predators: PredatorState[], playerCount: number
     if (!stageData) return predator;
     const bonus = predator.isBoss ? bossHealthBonus(difficulty) : 0;
     const newMaxHealth = (parseHealthMultiplier(stageData.healthMultiplier) + bonus) * playerCount;
+    // Weather health counts toward the damage taken but not the new maximum;
+    // advanceDay adds the next weather's own bonus back on.
     const damageTaken = predator.maxHealth - predator.health;
     return {
       ...predator,
       stage: nextStage,
       maxHealth: newMaxHealth,
-      health: Math.max(0, newMaxHealth - damageTaken),
+      health: Math.max(1, newMaxHealth - damageTaken),
+      ...(predator.weatherHealthBonus && { weatherHealthBonus: 0 }),
     };
   });
 }

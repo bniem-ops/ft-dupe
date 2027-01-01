@@ -114,27 +114,6 @@ test('Eggsmeralda S2/S3: "take eggs from every player," not just the attacker', 
   assert.equal(result.players.find((p) => p.id === 'p2')!.eggs, 1); // took eggs even though not nearby
 });
 
-test('Owl Coopone: gains bonus health (and S1 return attack) only while its matching weather is active', () => {
-  const config = baseConfig({ predators: { regular: ['Sal Moe Nella', 'Professor Moltiarty', 'Owl Coopone'], boss: 'Ursula Bone' } });
-  const state = createGame(config);
-  const owl = state.predators.find((p) => p.name === 'Owl Coopone')!;
-  let s = withPlayer(state, 'p1', { food: 5, location: owl.location, health: 20, maxHealth: 20 });
-  s = { ...s, predators: s.predators.map((p) => (p.name === 'Owl Coopone' ? { ...p, health: p.maxHealth - 3 } : p)) };
-
-  // Difficulty 4 doesn't guarantee a positive top card, so pin the weather
-  // explicitly on both sides rather than relying on whatever the shuffle
-  // happened to deal — Spring's fixed order is Fair(0), Freezing(1), Nighttime(2).
-  const withFair: GameState = { ...s, weather: { ...s.weather, active: { season: 'Spring', cardIndex: 0 } } };
-  const notNighttime = resolveCombat(withFair, 'p1', 'predator', 'Owl Coopone', 1);
-  const healthNoBonus = notNighttime.predators.find((p) => p.name === 'Owl Coopone')!.health;
-
-  const withNighttime: GameState = { ...s, weather: { ...s.weather, active: { season: 'Spring', cardIndex: 2 } } };
-  const withBonus = resolveCombat(withNighttime, 'p1', 'predator', 'Owl Coopone', 1);
-  const healthWithBonus = withBonus.predators.find((p) => p.name === 'Owl Coopone')!.health;
-
-  assert.equal(healthWithBonus, healthNoBonus + 2); // +2 health during Nighttime
-});
-
 test('Four Leaf Clover: "for 1 turn, perform all actions Outside," expiring at the holder\'s own endTurn', () => {
   const state = createGame(baseConfig());
   const cloverId = loadGrubCards().findIndex((c) => c.name === 'Four Leaf Clover');

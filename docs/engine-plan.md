@@ -642,7 +642,10 @@ own rather than only valuable once everything else is done.
       self-heal evaluated fresh each attack rather than a persisted stat,
       and the attacker is always known at that instant
       (`CombatContext.attackerId`). It turned out to be the *only*
-      predator stat that's weather-conditional at all.
+      predator stat that's weather-conditional at all. (Since replaced: the
+      self-heal made Owl Coopone almost unbeatable, so the bonus is now real
+      health, and under Mudslide it follows whoever's turn it is — see
+      `engine/src/weatherHealth.ts`.)
     `activeWeatherEffect`/`activeWeatherName` (`abilities/weather.ts`)
     gained an optional `playerId` param: pass one to prefer that player's
     override over the shared card (only takes effect while the shared
