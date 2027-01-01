@@ -341,6 +341,20 @@
   margin: 0;
 }
 
+/* The portrait is as tall as the window allows while the actions and a row of
+   cards stay in view below it. */
+.rail-sidebar {
+  --hero: clamp(122px, 100vh - 732px, 168px);
+}
+
+.rail-sidebar .rail-hero {
+  height: var(--hero);
+}
+
+.rail-sidebar .rail-hero-badges {
+  top: calc(var(--hero) - 32px);
+}
+
 /* The picture, with the number over its word beside it. */
 .rail-resource-tile:not(.rail-token-btn) {
   display: grid;
@@ -509,21 +523,23 @@
   font: 15px/1.2 var(--font-flavor);
 }
 
+/* Smaller in the left column, to give the chicken's portrait the room. */
+.rail-sidebar .ability-card p {
+  font-size: 12px;
+}
+
 .ability-card p b {
   font-weight: 600;
 }
 
 /* The numbers match useShortWindow in src/phone.js. */
 @media (max-height: 819px) {
-  .rail-sidebar .rail-hero {
-    height: 78px;
+  .rail-sidebar {
+    --hero: clamp(78px, 100vh - 667px, 122px);
   }
   .rail-sidebar .rail-hero-scrim {
     gap: 1px;
     padding-block: 7px;
-  }
-  .rail-hero-badges {
-    top: 47px;
   }
   .rail-resources {
     height: 42px;
@@ -538,9 +554,6 @@
   .rail-abilities {
     padding-bottom: 6px;
   }
-  .rail-sidebar .ability-card p {
-    font-size: 14px;
-  }
   .rail-sidebar .ability-card-head {
     font-size: 11px;
   }
@@ -554,14 +567,11 @@
 /* A small laptop with the browser's own bars showing. All eight actions and
    the hand stay in view; if anything has to scroll it's the abilities. */
 @media (max-height: 709px) {
-  .rail-sidebar .rail-hero {
-    height: 58px;
+  .rail-sidebar {
+    --hero: 58px;
   }
   .rail-hero-breed {
     display: none;
-  }
-  .rail-hero-badges {
-    top: 28px;
   }
   .rail-resources {
     height: 38px;
@@ -587,7 +597,6 @@
     padding-bottom: 2px;
   }
   .rail-sidebar .ability-card p {
-    font-size: 13.5px;
     line-height: 1.12;
   }
   .rail-sidebar .rail-end-turn {
