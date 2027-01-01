@@ -7,10 +7,22 @@ import * as actions from './actions.js';
 import { evaluateGameStatus } from './gameStatus.js';
 import { getActiveChickenAbilities } from './abilities/chickens.js';
 import { useWeatherActionAdjustment } from './turn.js';
+import { assertNoRollPick, attackOrAskForPick, finishPickedAttack } from './rollPick.js';
 import { describeEffects } from './actionEffects.js';
 
 export function applyAction(state: GameState, action: Action): GameState {
   if (state.gameOver) throw new Error('The game has already ended');
+  if (action.type === 'pickPredatorRoll') {
+    const attack = state.pendingRollPick?.action;
+    // Logged as the attack it finishes.
+    return finishPickedAttack(state, action.playerId, action.index, (s) => perform(s, attack!));
+  }
+  assertNoRollPick(state);
+  if (action.type === 'attack' || action.type === 'attackWithCompanion') return attackOrAskForPick(state, action, (s) => perform(s, action));
+  return perform(state, action);
+}
+
+function perform(state: GameState, action: Exclude<Action, { type: 'pickPredatorRoll' }>): GameState {
   let next: GameState;
   switch (action.type) {
     case 'layEgg':

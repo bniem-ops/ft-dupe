@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
-import { buildCombatSteps } from '../combatSteps.js';
+import { buildCombatSteps, dieSum } from '../combatSteps.js';
 import { useEffects, playSound } from '../effects.js';
 import { EffectsControls } from './effectsControls.js';
 import { Die } from './die.js';
@@ -18,7 +18,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 
 // Flicks through faces, slowing down, and only settles on the real result
 // when the die lands.
-export function RollingDie({ roll, triggered, landed, factor }) {
+export function RollingDie({ roll, triggered, landed, factor, size }) {
   const [face, setFace] = useState(() => (reducedMotion() ? roll : 1 + Math.floor(Math.random() * 6)));
   useEffect(() => {
     if (landed || reducedMotion()) return undefined;
@@ -32,7 +32,7 @@ export function RollingDie({ roll, triggered, landed, factor }) {
     timer = setTimeout(flick, gap);
     return () => clearTimeout(timer);
   }, [landed]);
-  return html`<${Die} class=${`cs-die ${landed ? 'is-landed' : 'is-tumbling'} ${landed && triggered ? 'is-triggered' : ''}`} value=${landed ? roll : face} />`;
+  return html`<${Die} class=${`cs-die ${landed ? 'is-landed' : 'is-tumbling'} ${landed && triggered ? 'is-triggered' : ''}`} value=${landed ? roll : face} size=${size} />`;
 }
 
 function Fighter({ side, name, detail, art, color, health, maxHealth, motion, pop }) {
@@ -175,7 +175,14 @@ export function CombatScene({ state, outcome, rolls, playerNames, onDone }) {
           />
           <div class="cs-middle">
             ${step.kind === 'roll'
-              ? html`<${RollingDie} key=${index} roll=${step.roll} triggered=${step.triggered} landed=${impacted} factor=${factor || 1} />`
+              ? html`<div class="cs-dice" key=${index}>
+                  ${step.dice.map(
+                    (die, i) => html`<div key=${i} class=${`cs-rolled ${impacted && i !== step.kept ? 'is-passed' : ''}`}>
+                      <${RollingDie} roll=${die.rolled} triggered=${step.triggered && i === step.kept} landed=${impacted} factor=${factor || 1} size=${step.dice.length > 1 ? 62 : 76} />
+                      ${impacted && html`<span class="cs-sum">${dieSum(die)}</span>`}
+                    </div>`,
+                  )}
+                </div>`
               : !isBlow && html`<div class="cs-versus">VS</div>`}
           </div>
           <${Fighter}
@@ -191,6 +198,7 @@ export function CombatScene({ state, outcome, rolls, playerNames, onDone }) {
         </div>
         <div class="cs-caption" role="status">
           <div class="cs-caption-title">${captionTitle}</div>
+          ${impacted && step.note && html`<div class="cs-caption-note">${step.note}</div>`}
           <div class="cs-caption-text">${captionText}</div>
         </div>
       `}

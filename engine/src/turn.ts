@@ -3,6 +3,7 @@
 // levelUpPredators. Weather/chicken-ability effects (phase 6) are wired
 // in via engine/src/abilities/ — see activeWeatherEffect and
 // getActiveChickenAbilities below.
+import { assertNoRollPick } from './rollPick.js';
 import { heldUpgrades } from './abilities/grubCards.js';
 import { GameState, PlayerState, Season, SeasonPhase, GrubDecksState, RNG, rollDie } from './types.js';
 import { chickenStage } from './data.js';
@@ -312,6 +313,7 @@ export function startTurn(state: GameState): GameState {
 // this turn. Refreshing it early (e.g. Princess Layer's Nobility ability)
 // is phase 5 — this is just the base once-per-season grant/spend.
 export function useExtraActionToken(state: GameState, playerId: string): GameState {
+  assertNoRollPick(state);
   const player = getPlayer(state.players, playerId);
   if (!player.extraActionTokenAvailable) throw new Error(`${playerId} has no Extra Action Token available this season`);
   const updated = { ...player, extraActionTokenAvailable: false };
@@ -368,6 +370,7 @@ export interface EndTurnOptions {
 // Also resolves the ending player's end-of-turn weather trigger (Hail,
 // Lightning Storm, Severe Wind), gated on their final location.
 export function endTurn(state: GameState, options?: EndTurnOptions): GameState {
+  assertNoRollPick(state);
   const playerId = state.turnOrder[state.currentPlayerIndex];
   let next = state;
   const player = getPlayer(next.players, playerId);

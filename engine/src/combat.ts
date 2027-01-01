@@ -33,7 +33,7 @@ import { dealFaceUp } from './grubs.js';
 import { bossHealthBonus } from './setup.js';
 import { activeWeatherEffect, redrawWeatherCard } from './abilities/weather.js';
 import { getActiveChickenAbilities, nearbyAuraPredatorRollPenalty, applyRollIntercept, peekRollIntercept } from './abilities/chickens.js';
-import { PREDATOR_EFFECTS, PREDATOR_LOOT, grantLootDrop, lootUsesLeft, spendLootUse } from './abilities/predators.js';
+import { PREDATOR_EFFECTS, PREDATOR_LOOT, rollAgainstPlayer, rollPredatorDie, grantLootDrop, lootUsesLeft, spendLootUse } from './abilities/predators.js';
 import { GRUB_DEFEND_EFFECTS, heldUpgrades } from './abilities/grubCards.js';
 
 // Coopella's "redraw on Fair/Sunny/Snow" clause — the guaranteed-positive
@@ -77,10 +77,10 @@ function defaultTargetEffect(ctx: CombatContext, rng: RNG): CombatStageResult {
     const effect = grubCard?.name ? GRUB_DEFEND_EFFECTS[grubCard.name] : undefined;
     if (!effect?.rollOutcomes) return {};
     const attackerLocation = getPlayer(ctx.state.players, ctx.attackerId).location;
-    const baseRoll = Math.max(1, rollDie(rng) - nearbyAuraPredatorRollPenalty(ctx.state, attackerLocation)); // Battle Cry
-    const roll = peekRollIntercept(ctx.state, ctx.attackerId, baseRoll, rng);
+    const die = rollAgainstPlayer(ctx, rng, [{ label: 'Battle Cry', amount: nearbyAuraPredatorRollPenalty(ctx.state, attackerLocation) }]);
+    const roll = die.roll;
     const outcome = effect.rollOutcomes.find((o) => roll >= o.min && roll <= o.max);
-    const rollLog: CombatRollLogItem[] = [{ kind: 'grubDefend', roll, triggered: !!outcome, effectText: grubCard?.effect ?? null }];
+    const rollLog: CombatRollLogItem[] = [{ kind: 'grubDefend', roll, ...(die.changes.length > 0 && { dice: [die] }), triggered: !!outcome, effectText: grubCard?.effect ?? null }];
     if (!outcome) return { rollLog };
     const result: CombatStageResult = { rollLog };
     if (outcome.selfHeal) result.predatorHealthDelta = outcome.selfHeal;
@@ -117,26 +117,9 @@ function defaultTargetEffect(ctx: CombatContext, rng: RNG): CombatStageResult {
     // effects" — skips only the roll-table branch below, not the
     // unconditional alwaysStatus/returnAttackIfAttackerHasNoBonusCard ones.
     if (effect.rollOutcomes && !attacker.pendingIgnorePredatorRoll) {
-      const battleCryPenalty = nearbyAuraPredatorRollPenalty(ctx.state, predator.location); // Battle Cry
-      const rollOnce = () => Math.max(1, rollDie(rng) - attacker.pendingPredatorRollReduction - battleCryPenalty);
-      let roll = rollOnce();
-      // Fox's Staff (Chicksune's Loot): "Roll for Predator effect twice,
-      // pick the best one for you" — every roll table here escalates
-      // toward worse outcomes at higher numbers, so the lower of the two
-      // rolls is the milder (best-for-you) one.
-      if (attacker.lootDrops.some((name) => PREDATOR_LOOT[name]?.rerollPredatorEffectKeepBest)) {
-        roll = Math.min(roll, rollOnce());
-      }
-      // Strategem / Deus Eggs Machina / "Reroll a teammate's/any die" /
-      // Spotted Lanternfly — actual clearing of the flag happens uniformly
-      // in attack()'s post-combat cleanup, same as the other pending-*
-      // combat flags; this hook can only influence the roll value, not
-      // return player-state changes.
-      if (attacker.pendingRollIntercept) {
-        roll = applyRollIntercept(attacker, roll, rng).roll;
-      }
+      const { roll, ...how } = rollPredatorDie(ctx, rng);
       const outcome = effect.rollOutcomes.find((o) => roll >= o.min && roll <= o.max);
-      result.rollLog = [...(result.rollLog ?? []), { kind: 'predatorEffect', roll, triggered: !!outcome, effectText }];
+      result.rollLog = [...(result.rollLog ?? []), { kind: 'predatorEffect', roll, ...how, triggered: !!outcome, effectText }];
       if (outcome) {
         // "Cannot heal after defeat" (Chicksune): a self-heal roll doesn't
         // get to react to damage it never survived — if this attack's own

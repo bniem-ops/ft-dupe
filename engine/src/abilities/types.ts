@@ -50,7 +50,7 @@ export interface PredatorLoot {
   // Phase 11b: global roll-outcome overrides, applied regardless of hook
   // customization (checked centrally in combat.ts, not per-hook).
   neverMissesAttacks?: boolean; // Monocle — the holder's own attacks are never dodged/whiffed by the target
-  rerollPredatorEffectKeepBest?: boolean; // Fox's Staff — roll the Predator-effect roll twice, keep the lower (milder) result
+  rerollPredatorEffectKeepBest?: boolean; // Fox's Staff — roll the Predator-effect roll twice, and the holder picks (rollPick.ts)
 
   // "(multi-use)" cards: how many times one can be used, counted down in
   // PlayerState.lootCharges (see lootUsesLeft/spendLootUse).

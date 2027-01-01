@@ -35,6 +35,7 @@ import { ActionBar } from './components/actionBar.js';
 import { TurnControls } from './components/turnControls.js';
 import { ProductionReveal } from './components/productionReveal.js';
 import { TargetDossier } from './components/targetDossier.js';
+import { RollPicker } from './components/rollPicker.js';
 import { ForesightPicker } from './components/foresightPicker.js';
 import { MobilePlay } from './components/mobilePlay.js';
 import { MobileTarget } from './components/mobileTarget.js';
@@ -52,7 +53,7 @@ import { Ambience } from './components/ambience.js';
 import { useReactions, ReactButton, ReactionRow, ReactionBubbles } from './components/reactions.js';
 import { shutBy } from './rules.js';
 import { plainProblem } from './plainProblem.js';
-import { splitCombat, outcomeSentence, cleanEffectText } from './combatSteps.js';
+import { splitCombat, outcomeSentence, cleanEffectText, effectFor, rollNote } from './combatSteps.js';
 import { productionResult, readStep, findSmallMoves, pendingGains } from './smallMoves.js';
 import { hold, releaseAll } from './shownCounts.js';
 import { actionSentence } from './actionSentences.js';
@@ -157,9 +158,12 @@ function formatLogEntry(action, playerNames) {
         return html`${name(action.playerId)} rolled a <b>${action.roll}</b> for Berserker — ${action.triggered ? `healed ${action.healed}` : 'no effect'}.`;
       }
       const kindLabel = action.kind === 'grubDefend' ? "defend roll" : "effect roll";
-      return action.triggered
-        ? html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s ${kindLabel}${action.effectText ? html` — ${cleanEffectText(action.effectText)}` : ''}`
-        : html`${name(action.playerId)} rolled a <b>${action.roll}</b> for ${action.targetName}'s ${kindLabel} — no effect.`;
+      const effect = effectFor(action.effectText, action.roll) || cleanEffectText(action.effectText);
+      const dice = (action.dice ?? [{ rolled: action.roll }]).map((d, i) => html`${i > 0 ? ' and a ' : ''}<b>${d.rolled}</b>`);
+      const note = rollNote(action);
+      // Fox's Staff's note already names the roll that counted.
+      const sums = note && action.dice.length === 1 ? html` ${note} It counts as <b>${action.roll}</b>` : note && ` ${note.replace(/\.$/, '')}`;
+      return html`${name(action.playerId)} rolled a ${dice} for ${action.targetName}'s ${kindLabel}${note ? '.' : ''}${sums}${action.triggered ? (effect ? ` — ${effect}` : '') : ' — no effect.'}`;
     }
     // Tornado's turn-start action-loss roll, Lightning Storm's turn-end
     // health-loss roll (see engine/src/types.ts's WeatherRollLogEntry).
@@ -1207,6 +1211,8 @@ function App() {
         committing=${dossierCommitting}
         onClose=${() => (dossierCommitting ? setPendingPick(null) : setInspectingTarget(null))}
       />`}
+      ${gameState.pendingRollPick && !nextScene && !showFlockIntro &&
+      html`<${RollPicker} key=${gameState.pendingRollPick.draws.join()} state=${gameState} dispatch=${dispatch} playerNames=${playerNames} myPlayerId=${myPlayerId} />`}
       ${pendingPick?.type === 'drawTwoKeepOne' &&
       html`<${ForesightPicker} state=${gameState} dispatch=${dispatch} pendingPick=${pendingPick} setPendingPick=${setPendingPick} myPlayerId=${myPlayerId} />`}
       ${dayEndShowing &&
